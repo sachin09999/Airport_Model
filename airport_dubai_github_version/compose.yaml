@@ -1,0 +1,51 @@
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "${AIRPORT_MQTT_HOST_PORT:-1883}:1883"
+      - "${AIRPORT_BACKEND_HOST_PORT:-7000}:7000"
+    environment:
+      AIRPORT_LOCAL_PASSWORD: ${AIRPORT_LOCAL_PASSWORD:-local-dev-mqtt-password-01}
+    volumes:
+      - ./mosquitto-docker.conf:/mosquitto/config/mosquitto.conf:ro
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        mosquitto_passwd -b -c /tmp/airport.passwd airport "$$AIRPORT_LOCAL_PASSWORD"
+        chmod 644 /tmp/airport.passwd
+        exec /usr/sbin/mosquitto -c /mosquitto/config/mosquitto.conf
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    network_mode: "service:mosquitto"
+    depends_on:
+      - mosquitto
+    environment:
+      AIRPORT_CONTROL_TOKEN: ${AIRPORT_CONTROL_TOKEN:-local-dev-token-airport-dubai-01}
+      AIRPORT_LOCAL_PASSWORD: ${AIRPORT_LOCAL_PASSWORD:-local-dev-mqtt-password-01}
+      AIRPORT_MQTT_TRANSPORT: ${AIRPORT_MQTT_TRANSPORT:-bridge}
+      AIRPORT_MOSQUITTO_PORT: 1883
+      AIRPORT_HTTP_HOST: 0.0.0.0
+      AIRPORT_ALLOW_LAN_HTTP: "1"
+      AIRPORT_DB: /data/airport.sqlite3
+    volumes:
+      - airport_data:/data
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    depends_on:
+      - backend
+    ports:
+      - "${AIRPORT_WEB_HOST_PORT:-3000}:3000"
+    environment:
+      BACKEND_URL: http://mosquitto:7000
+      AIRPORT_CONTROL_TOKEN: ${AIRPORT_CONTROL_TOKEN:-local-dev-token-airport-dubai-01}
+
+volumes:
+  airport_data:
+

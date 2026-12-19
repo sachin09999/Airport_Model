@@ -1,0 +1,881 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#070c12"><title>Airport Dubai · Apron Control</title><style>
+:root{
+ --bg:#070c12;
+ --bg-glow:radial-gradient(ellipse 80% 50% at 75% 0%,rgba(28,54,78,.32),transparent 65%),radial-gradient(ellipse 50% 40% at 10% 100%,rgba(184,245,130,.05),transparent 60%);
+ --surface:#0d151f;
+ --surface-2:#121d2a;
+ --surface-elevated:linear-gradient(155deg,rgba(22,34,48,.92),rgba(12,20,29,.96));
+ --border:rgba(255,255,255,.09);
+ --border-strong:rgba(255,255,255,.16);
+ --line:rgba(255,255,255,.07);
+ --ink:#eef3f8;
+ --ink-soft:#c5d1dc;
+ --muted:#8fa2b4;
+ --lime:#b8f582;
+ --lime-ink:#112014;
+ --lime-dim:rgba(184,245,130,.12);
+ --lime-border:rgba(184,245,130,.38);
+ --warn:#ffbe6e;
+ --warn-bg:rgba(66,42,12,.78);
+ --warn-border:rgba(235,163,62,.55);
+ --sky:#7cc7ff;
+ --radius:16px;
+ --radius-sm:10px;
+ --font-sans:"Inter","Segoe UI",system-ui,-apple-system,sans-serif;
+ --font-mono:"SF Mono",Consolas,ui-monospace,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html{color-scheme:dark;scroll-behavior:smooth}
+body{margin:0;background:var(--bg-glow),var(--bg);color:var(--ink);font:14.5px/1.5 var(--font-sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(26px,3vw,40px);font-weight:750;letter-spacing:-1.2px;line-height:1.12}
+h2{font-size:17px;font-weight:650;letter-spacing:-.35px}
+h3{font-size:15px;font-weight:650;letter-spacing:-.2px}
+
+header{position:sticky;top:0;z-index:20;height:66px;padding:0 clamp(16px,4vw,48px);display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid var(--border);background:rgba(9,14,21,.84);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.brand{font-weight:750;letter-spacing:-.6px;font-size:18px;display:flex;align-items:center;gap:11px;color:var(--ink);white-space:nowrap}
+.logo{background:linear-gradient(135deg,#c9fb97,#9de862);color:var(--lime-ink);border-radius:10px;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 4px 14px rgba(184,245,130,.22)}
+nav{display:flex;gap:4px;padding:4px;border:1px solid var(--border);border-radius:11px;background:rgba(13,21,31,.9)}
+nav a{color:var(--muted);text-decoration:none;padding:6px 16px;border-radius:8px;font-size:13.5px;font-weight:600;transition:color .15s ease,background-color .15s ease}
+nav a:hover{color:var(--ink)}
+nav a[aria-current="page"]{color:var(--lime-ink);background:var(--lime);box-shadow:0 2px 10px rgba(184,245,130,.2)}
+nav a:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+
+.meta,.chip,.mono,th,time{font-family:var(--font-mono);font-size:12px}
+.meta{color:var(--muted)}
+.chip{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border-strong);border-radius:999px;padding:5px 12px;color:var(--ink-soft);background:rgba(255,255,255,.03);white-space:nowrap}
+.dot{height:7px;width:7px;background:var(--lime);border-radius:50%;display:inline-block;box-shadow:0 0 0 3px var(--lime-dim)}
+.good{color:var(--lime);border-color:var(--lime-border);background:var(--lime-dim)}
+.warn{color:var(--warn)}
+#status.warn,#fuelStatus.warn{color:var(--warn);border-color:var(--warn-border);background:var(--warn-bg)}
+
+main{max-width:1480px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 48px}
+.heading,.bar,.section,.actions{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.heading{margin-bottom:22px;flex-wrap:wrap}
+.kicker{color:var(--lime);font:600 11px var(--font-mono);letter-spacing:1.6px;text-transform:uppercase;margin-bottom:6px;opacity:.9}
+.clock{text-align:right;color:var(--ink-soft);padding:8px 14px;border-radius:12px;background:var(--surface);border:1px solid var(--border)}
+.clock time{font-size:14px;font-weight:600;color:var(--ink)}
+.clock small{display:block;color:var(--muted);margin-top:2px;font-size:11px}
+
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(310px,1fr);gap:18px}
+.glass{background:var(--surface-elevated);border:1px solid var(--border);border-radius:var(--radius);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 14px 32px rgba(0,0,0,.28);overflow:hidden}
+.pad,.bar{padding:20px 22px}
+.bar{align-items:center;border-bottom:1px solid var(--line)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px;line-height:1.45}
+
+.map{position:relative;background:#0c161f;border-bottom:1px solid var(--line)}
+.map canvas{display:block;width:100%;height:280px}
+.tag{position:absolute;bottom:14px;left:16px;font:600 11px var(--font-mono);letter-spacing:1.2px;color:#cde4d6;background:rgba(10,18,26,.85);padding:5px 10px;border:1px solid rgba(184,245,130,.28);border-radius:6px;backdrop-filter:blur(6px)}
+.actions{padding:14px 22px;flex-wrap:wrap}
+
+.side{display:grid;grid-template-rows:auto 1fr;gap:18px}
+.flight{font-size:clamp(30px,3vw,38px);font-family:var(--font-mono);font-weight:700;letter-spacing:-1.5px;margin:14px 0 4px;font-variant-numeric:tabular-nums;color:var(--ink)}
+.flight small{font:600 11px var(--font-mono);color:var(--muted);letter-spacing:1.2px;margin-left:6px}
+.event{display:flex;justify-content:space-between;align-items:baseline;gap:12px;color:var(--ink-soft);padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)}
+.event:last-child{border-bottom:0;padding-bottom:0}
+.event time{color:var(--muted);flex-shrink:0}
+
+.section{margin:28px 0 12px}
+.section .meta{letter-spacing:.9px;text-transform:uppercase;font-size:11px;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--border)}
+
+.silos{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.silo{padding:18px;transition:border-color .2s ease}
+.silo:hover{border-color:var(--border-strong)}
+.silo .middle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0 2px}
+.level{font-size:24px;font-weight:700;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.tank{width:44px;height:58px;border:1px solid #596c7a;border-radius:46% / 12%;display:flex;flex-direction:column-reverse;overflow:hidden;padding:6px 4px;gap:3px;background:#091017;box-shadow:inset 0 2px 6px rgba(0,0,0,.45)}
+.tank i{display:block;flex:1;border-radius:3px;background:#202c37;transition:background .25s ease}
+.tank .lit{background:linear-gradient(90deg,#c58a3d,#ffe6a8,#dfaf62);box-shadow:0 0 8px rgba(255,220,145,.25)}
+
+button,select{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:9px 14px;cursor:pointer;transition:border-color .15s ease,background-color .15s ease,filter .15s ease,opacity .15s ease}
+button:hover:not(:disabled),select:hover:not(:disabled){border-color:var(--lime-border)}
+button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,select:focus-visible{outline:2px solid var(--lime);outline-offset:2px}
+select{width:100%;font-size:13.5px}
+.control{width:100%;background:var(--lime);color:var(--lime-ink);border:0;font-weight:700;margin-top:14px;min-height:40px}
+.control:hover:not(:disabled){filter:brightness(1.06)}
+.control[aria-describedby]:disabled{cursor:not-allowed}
+
+.controls-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
+.controls-grid button{margin-top:14px}
+.control-fuel label{display:block;margin-bottom:10px;font-weight:600;font-size:13.5px;color:var(--ink-soft)}
+#controlsView .warn{color:var(--warn)}
+
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.charts>section{min-width:0}
+.charts svg{display:block;width:100%;height:auto;margin-top:14px}
+#airChart{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#4d6475 #0f1822}
+.timelineNav{display:flex;justify-content:space-between;gap:10px;margin-top:10px}
+.timelineNav button{font-size:12px;padding:6px 12px}
+.timelineNav button:disabled{opacity:.38;cursor:default}
+
+.journal{margin-top:18px}
+.scroll-log{max-height:340px;overflow:auto;margin-top:10px;border:1px solid var(--line);border-radius:10px;background:rgba(7,12,18,.45)}
+table{width:100%;border-collapse:collapse}
+thead th{position:sticky;top:0;background:#101924;z-index:1;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.8px;font-size:11px}
+td,th{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line)}
+tbody tr:hover{background:rgba(255,255,255,.025)}
+tbody tr:last-child td{border-bottom:0}
+td{font-size:13.5px;color:var(--ink-soft)}
+
+#airTip{position:fixed;pointer-events:none;z-index:30;background:#0b131c;color:var(--ink);padding:8px 12px;border:1px solid var(--border-strong);border-radius:8px;max-width:90vw;font-size:12.5px;box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.point:hover,.point:focus{stroke:#fff;stroke-width:2;outline:none;cursor:crosshair}
+
+.movement-alert{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:0 0 14px;padding:13px 18px;border-radius:12px;background:var(--warn-bg);color:var(--warn);border:1px solid var(--warn-border);font-weight:500}
+.alarm-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.alarm-controls .control{width:auto;margin:0;padding:8px 16px}
+#alarmFeedback:not(:empty){color:var(--warn)}
+#fuelAudio[aria-pressed="true"]{background:#ffd285;color:#221604}
+#movementAlerts button{padding:7px 14px;color:var(--warn);border:1px solid var(--warn-border);background:rgba(0,0,0,.22);font-weight:600}
+#movementAlerts button:hover{background:rgba(255,190,110,.15)}
+
+.movement-tile{display:flex;flex-direction:column;min-width:0}
+.movement-tile>button{white-space:normal;line-height:1.35}
+.movement-tile>button:last-child{margin-top:auto}
+.movement-tile>.sub:last-of-type:not([hidden]),.movement-tile>#carPosition{margin-bottom:14px}
+
+.settings-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}
+.settings-row>div:first-child{flex:1 1 280px}
+.settings-row .control{width:auto;min-width:136px;margin:0}
+#autoCount{font-family:var(--font-mono);font-size:18px;font-weight:700;color:var(--lime);font-variant-numeric:tabular-nums;padding:6px 12px;border-radius:8px;background:var(--lime-dim);border:1px solid var(--lime-border)}
+#autoToggle[aria-pressed="true"]{background:#ffd285;color:#221604}
+#autoIdleStop[aria-pressed="true"]{background:var(--lime);color:var(--lime-ink)}
+#autoIdleStop[aria-pressed="false"]{background:var(--surface-2);color:var(--ink-soft);border:1px solid var(--border-strong)}
+#autoRefill[aria-pressed="true"]{background:var(--lime);color:var(--lime-ink);border-color:transparent}
+#autoDetail,#refillStatus{line-height:1.5}
+
+.fuel-demo-panel{margin-top:18px}
+.fuel-demo-panel h2{margin-bottom:2px}
+.fuel-demo-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:12px}
+.fuel-demo-actions label{font-weight:600;font-size:13.5px;color:var(--ink-soft)}
+.fuel-demo-actions select{width:auto;min-width:155px}
+#fuelDemoWarning:not(:empty){color:#ffdeb1;font-weight:600;margin-top:8px}
+#historyResult:empty{margin:0}
+#fuelManualHint{margin:0 0 12px}
+#commandReview{margin-top:18px}
+#commandReview>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line);margin-top:10px}
+#commandReview>div .control{width:auto;margin:0}
+
+@media(max-width:900px){.layout{grid-template-columns:1fr}.side{grid-template-columns:1fr 1fr;grid-template-rows:auto}.silos{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:760px){.charts{grid-template-columns:1fr}td,th{padding:8px;font-size:12.5px}}
+@media(max-width:600px){header{height:auto;flex-wrap:wrap;gap:10px;padding:12px 16px}nav{order:3;width:100%}nav a{text-align:center;flex:1}.controls-grid{grid-template-columns:1fr}}
+@media(max-width:540px){main{padding:20px 14px 36px}.side{grid-template-columns:1fr}.clock{display:none}.silo{padding:14px}.bar,.pad,.actions{padding:16px}.map canvas{height:220px}.silos{gap:10px}.brand{font-size:17px}}
+</style></head><body><header><div class="brand"><span class="logo">✈</span> Apron Control</div><nav aria-label="Dashboard views"><a id="demoLink" href="#demo" aria-current="page">Demo</a><a id="controlsLink" href="#controls">Controls</a></nav><span class="chip"><i class="dot"></i> <span id="connection">Connecting…</span></span></header><main id="demoView"><div class="heading"><div><div class="kicker">Airport Dubai</div><h1>Operations overview</h1></div><div class="clock"><time id="clock"></time><small>Local time</small></div></div><div role="alert"><p id="runwayTopAlert" class="movement-alert" hidden></p><p id="fuelTopAlert" class="movement-alert" hidden></p><p id="takeoffTopAlert" class="movement-alert" hidden></p></div><div id="movementAlerts" role="alert"></div><div class="layout"><section class="glass"><div class="bar"><div><h2>Runway monitor</h2><p class="sub">Camera obstruction detection</p></div><span class="chip good" id="status" role="status">● Clear</span></div><div class="map"><canvas id="map" aria-label="Simulated top-down runway showing both aircraft stands and the service car"></canvas><span class="tag">RWY 07 / 25</span></div><div class="actions"><span class="meta" id="mapFleet"></span><span class="meta" id="position">Car · Off runway</span></div></section><div class="side"><section class="glass pad"><div class="section" style="margin:0"><h2>Aircraft turnaround</h2><span class="chip" id="air">Parked</span></div><p class="sub" id="flightIdentity"></p><div class="flight"><span id="timer">00:00:00</span> <small id="caption">ELAPSED</small></div></section><section class="glass pad"><h2>Recent activity</h2><div id="events" style="margin-top:9px" aria-live="polite"></div></section></div></div><div id="fuelData" hidden><div class="section"><h2>Fuel inventory</h2><span class="meta">4 TANKS · 900 L EACH</span></div><div class="glass actions" style="margin-bottom:14px;flex-wrap:wrap"><div><span class="meta">Total remaining</span> <strong id="fuelTotal"></strong></div><span id="fuelStatus" class="chip"></span></div><div class="silos" id="silos"></div></div><div class="section"><h2>Operations history</h2><span class="meta">Timeline</span></div><div class="charts"><section class="glass pad"><h3>Aircraft movements</h3><p class="sub">Aircraft turnaround time appears above each completed takeoff.</p><div id="airChart" tabindex="0" role="region" aria-label="Scrollable aircraft movement graph"></div><div class="timelineNav"><button id="older" aria-label="Scroll to earlier flights">← Earlier</button><button id="newer" aria-label="Scroll to later flights">Later →</button></div><output id="airTip" hidden></output></section><section class="glass pad"><h3>Fuel remaining</h3><p class="sub">Hover over a fuel change to see its amount and time.</p><div id="fuelChart"></div></section></div><section class="glass pad journal"><h3>Event log</h3><div class="scroll-log"><table><thead><tr><th>Time</th><th>Event</th><th>Details</th></tr></thead><tbody id="journal"></tbody></table></div></section></main><main id="controlsView" hidden><div class="heading"><div><div class="kicker">Airport Dubai</div><h1>Model controls</h1></div><div class="alarm-controls"><button type="button" class="control" id="fuelAudio" aria-pressed="false" aria-describedby="alarmFeedback">Enable alarms</button><small id="alarmFeedback" role="status"></small></div></div><p role="status" id="telemetryWarning" class="chip warn" hidden></p><p role="status" id="actionResult" class="sub"></p><div class="controls-grid">
+<section class="glass pad" aria-labelledby="airplane_001-title">
+<h2 id="airplane_001-title">Airplane 001</h2>
+<p class="sub" id="airplane_001-flight">Flight status unknown</p>
+<p class="sub" id="airplane_001-position">Position unknown</p>
+<button class="control" id="airplane_001-action" aria-describedby="airplane_001-hint" disabled>Land aircraft</button>
+<p class="sub" id="airplane_001-hint" role="status"></p>
+</section>
+<section class="glass pad" aria-labelledby="airplane_002-title">
+<h2 id="airplane_002-title">Airplane 002</h2>
+<p class="sub" id="airplane_002-flight">Flight status unknown</p>
+<p class="sub" id="airplane_002-position">Position unknown</p>
+<button class="control" id="airplane_002-action" aria-describedby="airplane_002-hint" disabled>Land aircraft</button>
+<p class="sub" id="airplane_002-hint" role="status"></p>
+</section>
+<section class="glass pad movement-tile">
+<h2>Runway obstruction simulation</h2>
+<p class="sub" id="carPosition"></p>
+<p id="runwayWarning" class="sub warn" role="status" hidden></p>
+<button class="control" id="car">Move car onto runway</button>
+</section>
+<section class="glass pad movement-tile" aria-labelledby="movementTitle">
+<h2 id="movementTitle">Unauthorised aircraft movement simulation</h2>
+<p class="sub" id="movementFeedback" role="status">Moves one available model aircraft at random, from parked to departed or back.</p>
+<p class="sub warn" id="movementAutoHint" role="status" hidden>Aircraft Auto Simulation is on. Stop Auto to move a random airplane manually.</p>
+<button type="button" class="control" id="simulateMovement" aria-describedby="movementAutoHint" disabled>Move random airplane</button>
+</section>
+</div>
+<section class="glass pad settings-row" aria-labelledby="autoTitle">
+<div><h2 id="autoTitle">Aircraft Auto Simulation</h2>
+<p class="sub">One random aircraft every 16 seconds. Each automatic move has a 20% chance of simulating an unauthorised movement.</p>
+<p id="autoDetail" class="sub" role="status"></p></div>
+<span id="autoCount">Off</span>
+<button class="control" id="autoIdleStop" type="button" aria-pressed="false" disabled>10-minute idle stop</button>
+<button id="autoToggle" class="control" type="button" aria-pressed="false" disabled>Start Auto</button>
+</section>
+<section class="glass pad" id="commandReview" hidden aria-live="polite"></section>
+<section class="glass pad fuel-demo-panel"><h2>Fuel simulation</h2><div class="fuel-demo-actions"><label for="fuelMode">Mode</label><select id="fuelMode"><option value="off">Off</option><option value="timed">Timed</option><option value="takeoff">Takeoff</option></select><button type="button" id="refillFuel">Refill all</button><button type="button" id="autoRefill" aria-pressed="false" disabled>Auto Refill OFF</button><button type="button" id="retryFuel" hidden>Retry deduction</button><button type="button" id="clearFuel" hidden>Clear after checking</button></div><p id="refillStatus" class="sub"></p><p id="fuelDemoStatus" class="sub" role="status"></p><p id="fuelDemoWarning" role="alert"></p></section><div class="section"><h2>Fuel levels</h2><span class="meta">300 L per step</span></div><p id="fuelManualHint" class="sub warn" role="status" hidden></p><div id="fuelInputs" class="silos control-fuel"></div><p id="controlSummary" class="sub" role="status"></p>
+<section class="glass pad settings-row" aria-labelledby="historyTitle">
+<div><h2 id="historyTitle">Operations history</h2>
+<p class="sub">Clear past events and restart the graphs from the latest recorded tank levels and vehicle positions.</p>
+<p id="historyResult" class="sub" role="status"></p></div>
+<button class="control" type="button" id="clearHistory">Clear history</button>
+</section></main><script>
+const $=id=>document.getElementById(id), levels=['Empty','Low','Medium','Full'], fuel=[null,null,null,null];let parked=null,car=null,started=Date.now(),last=0;const stamp=(t)=>new Date(t).toLocaleTimeString('en-GB',{hour12:false});let events=[];
+// Times show in this browser's own time zone.
+const zoneLabel=(()=>{try{return new Intl.DateTimeFormat('en-GB',{timeZoneName:'short'}).formatToParts(new Date()).find(p=>p.type==='timeZoneName')?.value||'';}catch{return '';}})();
+// Server clock minus this browser's clock, so elapsed times are right on any device.
+let serverOffset=0;const serverNow=()=>Date.now()+serverOffset;
+function historyView(){ $('events').innerHTML=events.map(([t,msg])=>'<div class="event"><span>'+escapeText(msg)+'</span><time>'+stamp(t)+'</time></div>').join('') }
+function log(msg){events.unshift([Date.now(),msg]);events=events.slice(0,3);historyView()}
+const litresPerLevel=300, lowFuelLimit=1500;
+let lastFuelTotal=null;
+function updateInventory(){
+  const total=lastFuelTotal;
+  if(total==null){
+   $('fuelTotal').textContent='Unknown';
+   $('fuelStatus').textContent='Fuel status unknown';
+   $('fuelStatus').className='chip';
+   return;
+  }
+  const low=total<=lowFuelLimit;
+
+  $('fuelTotal').textContent=total.toLocaleString('en-IN')+' / 3,600 L';
+  $('fuelStatus').textContent=low?'Low fuel':'Fuel above threshold';
+  $('fuelStatus').className=low?'chip warn':'chip good';
+}
+function silos(){ updateInventory(); $('fuelInputs').innerHTML=fuel.map((n,i)=>'<section class="glass silo"><label for="input'+i+'">Fuel tank '+(i+1)+'</label>'+ '<select id="input'+i+'" aria-label="Set fuel tank '+(i+1)+' level" aria-describedby="fuelManualHint" data-i="'+i+'">'+(n==null?'<option value="" selected disabled>Unknown</option>':'')+levels.map((l,k)=>'<option value="'+k+'" '+(k===n?'selected':'')+'>'+l+' · '+(k*litresPerLevel)+' L</option>').join('')+'</select>'+'</section>').join(''); $('controlSummary').textContent=$('fuelTotal').textContent+' remaining · '+$('fuelStatus').textContent; $('silos').innerHTML=fuel.map((n,i)=>'<section class="glass silo"><h3>Fuel tank '+(i+1)+'</h3><div class="middle"><div><div class="level">'+(n==null?'Unknown':n*litresPerLevel+' L')+'</div><div class="sub">'+(levels[n]||'')+'</div></div><div class="tank">'+[1,2,3].map(k=>'<i class="'+(k<=n?'lit':'')+'"></i>').join('')+'</div></div></section>').join('') }
+function tick(){const s=Math.max(0,Math.floor((parked?serverNow()-started:last)/1000));$('timer').textContent=[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');$('clock').textContent=(stamp(Date.now())+' '+zoneLabel).trim()}
+const airplaneNames={airplane_001:'Airplane 001',airplane_002:'Airplane 002'};
+const overviewAircraft='airplane_001';
+function escapeText(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('flightIdentity').textContent=airplaneNames[overviewAircraft];
+function showView(){
+ const controls=location.hash==='#controls';
+ $('demoView').hidden=controls;$('controlsView').hidden=!controls;
+ $('demoLink').setAttribute('aria-current',controls?'false':'page');
+ $('controlsLink').setAttribute('aria-current',controls?'page':'false');
+ if(!controls){draw();restoreScroll();}
+}
+window.addEventListener('hashchange',showView);
+function mapPosition(id){
+ const model=networkState?.device;
+ return model?.aircraft_positions?.[id]||(id==='airplane_001'?model?.aircraft_position:null)||'unknown';
+}
+function draw(){ if($('demoView').hidden)return;let c=$('map'),g=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio;c.width=w*d;c.height=h*d;g.scale(d*w/740,d*h/275);g.fillStyle='#101e27';g.fillRect(0,0,740,275);g.strokeStyle='#21313a';g.lineWidth=.6;for(let x=0;x<740;x+=20){g.beginPath();g.moveTo(x,0);g.lineTo(x,275);g.stroke()}for(let y=0;y<275;y+=20){g.beginPath();g.moveTo(0,y);g.lineTo(740,y);g.stroke()}g.save();g.translate(370,138);g.rotate(-.22);function line(points,color,width){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.strokeStyle=color;g.lineWidth=width;g.stroke()}for(const x of [-200,-25,150]){line([[x,28],[x+42,77],[x+100,77]],'#46545a',23);line([[x,28],[x+42,77],[x+100,77]],'#a29568',1)}g.fillStyle='#394852';g.fillRect(-337,-35,674,70);g.strokeStyle='#a7bac1';g.strokeRect(-332,-30,664,60);for(let x=-224;x<230;x+=34){g.fillStyle='#d7e0df';g.fillRect(x,-1,18,2)}for(let x of [-320,296])for(let y=-23;y<=22;y+=9)g.fillRect(x,y,24,4);for(let x=-330;x<332;x+=18){g.fillStyle='#a9ecc8';g.fillRect(x,-39,2,2);g.fillRect(x,37,2,2)}g.fillStyle='#e4ecec';g.font='bold 19px Consolas';g.fillText('07',-282,7);g.fillText('25',255,7);for(const [index,id] of Object.keys(airplaneNames).entries()){
+ const standX=index===0?-115:60;
+ g.fillStyle='#293b44';g.fillRect(standX-40,56,80,46);
+ g.strokeStyle='#677b83';g.strokeRect(standX-40,56,80,46);
+ g.fillStyle='#abc3cd';g.font='10px Consolas';g.fillText(id.slice(-3),standX-36,69);
+ const flagged=unacknowledged().some(a=>a.aircraft===id);
+ const position=mapPosition(id);
+ const onStand=position==='parked';
+ const onRunway=position==='departed';
+ if(!onStand&&!onRunway&&!flagged)continue;
+ g.save();
+ g.translate(onRunway?standX-45:standX+7,onRunway?0:onStand?79:-75);
+ g.fillStyle=flagged?'#ffb52e':'#e8eff0';
+ if(onRunway||flagged){
+  g.font='bold 12px Consolas';g.fillText(id.slice(-3),30,4);
+ }
+ if(flagged){
+  g.shadowColor='#ffb52e';g.shadowBlur=10;
+ }
+ g.beginPath();
+ [[25,0],[8,-3],[-2,-18],[-7,-18],[-3,-3],[-16,-3],[-21,-8],[-24,-7],[-20,0],[-24,7],[-21,8],[-16,3],[-3,3],[-7,18],[-2,18],[8,3]].forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill();g.restore();
+}g.save();if(car==null)g.globalAlpha=0;let x=car?104:215,y=car?0:77;g.fillStyle=car?'#ffb176':'#b9f690';g.fillRect(x-10,y-5,20,10);g.fillStyle='#354353';g.fillRect(x-3,y-4,7,8);g.strokeStyle=car?'#ffb176':'#96c78c';g.strokeRect(x-16,y-12,32,24);g.restore();g.restore();g.font='11px Consolas';g.fillStyle='#abc3cd';g.fillText('N ↑',18,24);$('mapFleet').textContent=Object.entries(airplaneNames).map(([id,name])=>name+' · '+mapPosition(id)).join(' | ')}
+
+// Remove old browser-only demo history; the backend is the sole history source.
+try{localStorage.removeItem('apron-control-history-v1');}catch{}
+const initialTime=Date.now();
+let records=[];
+let baseline={time:initialTime,total:0};
+const dates=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+function chart(isFuel,end){
+ const flights=isFuel?[]:records.filter(r=>r.type!=='Fuel change');
+ const width=isFuel||flights.length<2?490:Math.max(720,145+flights.length*86);
+ const left=80,right=width-15,top=20,bottom=134;
+ const x=t=>left+(right-left)*(t-baseline.time)/(end-baseline.time);
+ const y=n=>bottom-(bottom-top)*n/3600;
+ const text=(a,b,s,anchor='start')=>'<text x="'+a+'" y="'+b+'" text-anchor="'+anchor+'" fill="#b3c4cf" font-family="Segoe UI,sans-serif" font-size="11">'+s+'</text>';
+ const line=(a,b,c,d,color)=>'<line x1="'+a+'" y1="'+b+'" x2="'+c+'" y2="'+d+'" stroke="'+color+'"/>';
+ let marks='',extra=0;
+ for(const [label,value] of (isFuel?[['3,600 L',3600],['1,500 L',1500],['0 L',0]]:[['Takeoff',2700],['Landing',900]])){
+  marks+=text(left-8,y(value)+4,label,'end')+line(left,y(value),right,y(value),isFuel&&value===1500?'#976e4c':'#374753');
+ }
+ if(isFuel){
+  let path='M '+left+' '+y(baseline.total);
+  const changes=records.filter(r=>r.type==='Fuel change');
+  for(const row of changes)path+=' H '+x(row.time)+' V '+y(row.total);
+  marks+='<path d="'+path+' H '+right+'" fill="none" stroke="#bbef91" stroke-width="3"/>';
+  for(const row of changes){
+   const delta=row.after-row.before;
+   const action=(delta>0?'Filled ':'Used ')+Math.abs(delta)+' L';
+   const color=delta>0?'#bbef91':'#ffc38b';
+   const px=x(row.time),py=y(row.total);
+   const detail=action+' · Tank '+row.silo+' · '+dates.format(row.time)+(zoneLabel?' '+zoneLabel:'')+' · '+row.before+' → '+row.after+' L · Total '+row.total+' L';
+   marks+='<circle class="point" tabindex="0" data-tip="'+escapeText(detail)+'" aria-label="'+escapeText(detail)+'" cx="'+px+'" cy="'+py+'" r="5" fill="'+color+'"/>';
+  }
+
+ }else{
+
+  if(!flights.length)marks+=text(275,82,'Awaiting first aircraft movement','middle');
+
+  const coords=flights.map(r=>[x(r.time),y(r.type==='Takeoff'?2700:900)]);
+  if(coords.length>1)marks+='<polyline points="'+coords.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="#a6cfdd" stroke-width="2.5" stroke-linejoin="round"/>';
+  const lanes=[];
+  flights.forEach((r,i)=>{
+   const [px,py]=coords[i],depart=r.type==='Takeoff',prev=flights[i-1];
+   const ms=r.turnaroundMs??(depart&&prev?.type==='Landing'&&prev.aircraft===r.aircraft?r.time-prev.time:null);
+   let duration='';
+   if(depart&&Number.isFinite(ms)&&ms>=0){
+    const sec=Math.floor(ms/1000);
+    duration=Math.floor(sec/60)+'m '+String(sec%60).padStart(2,'0')+'s';
+    const half=duration.length*3.6+4,c=Math.min(right-half,Math.max(left+half,px));
+    let lane=lanes.findIndex(edge=>edge<c-half);
+    if(lane<0)lane=lanes.length;
+    lanes[lane]=c+half;
+    const ty=py-14-lane*16;
+    marks+=line(px,py-6,c,ty+3,'#648273')+text(c,ty,duration,'middle');
+   }
+   const detail=escapeText((r.aircraft||'Unassigned')+' · '+r.type+' · '+dates.format(r.time)+(zoneLabel?' '+zoneLabel:'')+(duration?' · Turnaround '+duration:''));
+   marks+='<circle class="point" tabindex="0" aria-label="'+detail+'" data-tip="'+detail+'" cx="'+px+'" cy="'+py+'" r="5" fill="'+(depart?'#bbef91':'#85c6fa')+'"/>';
+  });
+  extra=Math.max(0,(lanes.length-2)*16);
+
+ }
+ return '<svg '+(!isFuel&&flights.length>=2?'style="min-width:'+width+'px" ':'')+'viewBox="0 '+(-extra)+' '+width+' '+(166+extra)+'" role="'+'group'+'" aria-label="'+(isFuel?'Total fuel history':'Takeoff and landing timeline')+'">'+marks+text(left,157,stamp(baseline.time))+text(right,157,stamp(end),'end')+'</svg>';
+}
+function showPoint(e){
+ const tip=$('airTip'),p=e.target.closest('.point');
+ if(!p){tip.hidden=true;return;}
+ const box=p.getBoundingClientRect();
+ tip.textContent=p.dataset.tip;tip.hidden=false;
+ tip.style.left=Math.max(4,Math.min(innerWidth-tip.offsetWidth-4,box.left+box.width/2-tip.offsetWidth/2))+'px';
+ tip.style.top=Math.max(4,box.top-tip.offsetHeight-7)+'px';
+}
+$('fuelChart').onpointerover=e=>{if(e.pointerType!=='touch')showPoint(e)};
+$('fuelChart').onpointerout=()=>{$('airTip').hidden=true};
+for(const id of ['airChart']){
+ const el=$(id);
+ el.onpointerover=el.onfocusin=el.onpointerdown=showPoint;
+ el.onpointerout=el.onfocusout=()=>{$('airTip').hidden=true};
+}
+const viewport=$('airChart');
+let followLatest=true, savedLeft=0;
+function updateScroll(){
+ if(!viewport.clientWidth)return;
+ const end=viewport.scrollWidth-viewport.clientWidth;
+ $('older').disabled=viewport.scrollLeft<=1;
+ $('newer').disabled=viewport.scrollLeft>=end-1;
+}
+function restoreScroll(){
+ if(!viewport.clientWidth)return;
+ viewport.scrollLeft=followLatest?viewport.scrollWidth:savedLeft;
+ updateScroll();
+}
+viewport.onscroll=()=>{
+ if(!viewport.clientWidth)return;
+ savedLeft=viewport.scrollLeft;
+ followLatest=savedLeft+viewport.clientWidth>=viewport.scrollWidth-2;
+ $('airTip').hidden=true;updateScroll();
+};
+function pan(direction){viewport.scrollBy({left:direction*viewport.clientWidth*.8,behavior:'smooth'});}
+$('older').onclick=()=>pan(-1);
+$('newer').onclick=()=>pan(1);
+window.addEventListener('resize',restoreScroll);
+function renderHistory(){
+ $('airTip').hidden=true;
+ const end=Math.max(baseline.time+1000,Date.now(),records.at(-1)?.time||0);
+ $('airChart').innerHTML=chart(false,end);restoreScroll();$('fuelChart').innerHTML=chart(true,end);
+ $('journal').innerHTML=records.slice().reverse().map(r=>'<tr><td>'+dates.format(r.time)+'</td><td>'+r.type+'</td><td>'+(r.type==='Fuel change'?'Tank '+r.silo+' · '+r.before+' → '+r.after+' L · Total '+r.total+' L':escapeText(r.aircraft||'Unassigned')+' · '+(r.type==='Landing'?'Turnaround started':'Turnaround completed'+(Number.isFinite(r.turnaroundMs)?' ('+Math.floor(r.turnaroundMs/60000)+'m '+Math.floor(r.turnaroundMs/1000)%60+'s)':'')))+'</td></tr>').join('')||'<tr><td colspan="3">Aircraft movements and fuel changes will appear here.</td></tr>';
+}
+const api='/airport_dubai/api/v1';
+let currentFlight=null, networkState=null, priorHistory=null;
+let liveRefresh=null, cachedHistory=[], historyFetchedAt=0;
+const pendingActions=new Map(), actionMessages=new Map();
+let alarmContext, alarmTone, alarmsMuted = false;
+let activeAlarms = new Set();
+let activityTimer = null, lastDashboardActivity = null;
+let autoPending=false, autoError='';
+function renderAircraftAuto(){
+ const a=networkState?.aircraft_auto, on=!!a?.enabled, btn=$('autoToggle');
+ btn.disabled=autoPending||!a||(!on&&(!networkState?.esp32_online||networkState?.fuel_demo?.mode==='timed'));
+ btn.setAttribute('aria-pressed',String(on));
+ btn.textContent=on?'Stop Auto':'Start Auto';
+ const idleStop=$('autoIdleStop'), idleSupported=typeof a?.idle_stop_enabled==='boolean';
+ idleStop.disabled=autoPending||!idleSupported;
+ idleStop.setAttribute('aria-pressed',String(!!a?.idle_stop_enabled));
+ idleStop.textContent='10-minute idle stop'+(idleSupported?(a.idle_stop_enabled?' on':' off'):'');
+ const obstructed=on&&networkState.runway==='obstructed';
+ const pauseReason=obstructed?'Runway is obstructed':a?.pause_reason;
+ setFuelText('autoCount',!a?'Unavailable':!on?'Off':pauseReason?'Paused':'Next in '+a.next_seconds+'s');
+ const hint=networkState?.fuel_demo?.mode==='timed'?'Stop timed fuel mode before starting Auto.':'Starting Auto selects Takeoff fuel mode. Stop Auto to use manual aircraft controls.';
+ const stopped=!on&&a?.stopped_for_inactivity;
+ $('autoDetail').className=(obstructed||stopped)&&!autoError?'sub warn':'sub';
+ const detail=!a?'Waiting for backend':on?(pauseReason||a.completed+' automatic movements completed'):
+  stopped?'Auto stopped after 10 minutes without dashboard activity.':hint;
+ setFuelText('autoDetail',autoError||detail);
+}
+async function requestAircraftAuto(body){
+ if(autoPending||!networkState?.aircraft_auto)return;
+ autoPending=true;autoError='';renderAircraftAuto();
+ try{
+  await call('/aircraft-auto','POST',body);
+  await refreshLive(true);
+ }catch(e){autoError=e.message;}
+ finally{autoPending=false;renderAircraftAuto();}
+}
+$('autoToggle').onclick=()=>requestAircraftAuto({enabled:!networkState?.aircraft_auto?.enabled});
+$('autoIdleStop').onclick=()=>{
+ if(!$('autoIdleStop').disabled)return requestAircraftAuto({idle_stop_enabled:!networkState.aircraft_auto.idle_stop_enabled});
+};
+function reportDashboardActivity(){
+ const auto=networkState?.aircraft_auto;
+ if(lastDashboardActivity===null)return;
+ const idleMs=Math.floor(performance.now()-lastDashboardActivity);
+ lastDashboardActivity=null;
+ if(auto?.enabled&&auto.idle_stop_enabled&&idleMs<auto.idle_timeout_seconds*1000){
+  call('/aircraft-auto/activity','POST',{idle_ms:idleMs}).catch(()=>{});
+ }
+}
+function trackDashboardActivity(event){
+ const auto=networkState?.aircraft_auto;
+ if(!event.isTrusted||!auto?.enabled||!auto.idle_stop_enabled)return;
+ lastDashboardActivity=performance.now();
+ if(activityTimer!==null)return;
+ reportDashboardActivity();
+ activityTimer=setTimeout(()=>{
+  activityTimer=null;
+  reportDashboardActivity();
+ }, 2000);
+}
+for(const event of ['pointermove','pointerdown','keydown','wheel']){
+ window.addEventListener(event,trackDashboardActivity,{passive:true,capture:true});
+}
+let fuelDemoPending = false, fuelDemoError = '', alarmError = '';
+try { alarmsMuted = localStorage.getItem('airport-fuel-audio-muted') === 'true'; } catch {}
+const fuelPhases = {
+ idle:'Manual fuel controls available', ready:'Waiting for a confirmed takeoff',
+ refill_wait:'Waiting to refill', draining:'Draining tanks', filling:'Refilling tanks', refilling:'Refilling tanks',
+ hold_empty:'Tanks empty · refill cycle starts shortly', hold_full:'Tanks full · drain cycle starts shortly',
+ awaiting_takeoff:'Waiting for departure confirmation', deducting:'Applying the 600 L departure charge',
+ offline:'Paused · waiting for live ESP32 telemetry', review:'Fuel operation needs review', error:'Fuel operation paused'
+};
+function setFuelText(id, value) {
+ const node = $(id);
+ if (node.textContent !== value) node.textContent = value;
+}
+function playAlarmTone() {
+ // Continuous two-tone siren (660 Hz / 880 Hz, half a second each).
+ // It keeps sounding until every alarm clears, is acknowledged, or alarms are disabled.
+ const siren = alarmContext.createOscillator();
+ const sweep = alarmContext.createOscillator();
+ const depth = alarmContext.createGain();
+ const volume = alarmContext.createGain();
+ const at = alarmContext.currentTime;
+ siren.type = 'square';
+ siren.frequency.setValueAtTime(770, at);
+ sweep.type = 'square';
+ sweep.frequency.setValueAtTime(1, at);
+ depth.gain.setValueAtTime(110, at);
+ volume.gain.setValueAtTime(0.001, at);
+ volume.gain.exponentialRampToValueAtTime(0.08, at + 0.05);
+ sweep.connect(depth).connect(siren.frequency);
+ siren.connect(volume).connect(alarmContext.destination);
+ const tone = {stop() {
+  const end = alarmContext.currentTime;
+  volume.gain.setValueAtTime(0.08, end);
+  volume.gain.exponentialRampToValueAtTime(0.001, end + 0.05);
+  siren.stop(end + 0.06);
+  sweep.stop(end + 0.06);
+ }};
+ siren.onended = () => { if (alarmTone === tone) alarmTone = null; };
+ alarmTone = tone;
+ siren.start(at);
+ sweep.start(at);
+}
+function renderFuelDemo() {
+ renderAircraftAuto();
+ const demo = networkState?.fuel_demo;
+ const online = !!networkState?.esp32_online;
+ const low = networkState
+  ? networkState.low_fuel === true
+  : lastFuelTotal != null && lastFuelTotal <= lowFuelLimit;
+ $('fuelMode').disabled = fuelDemoPending || !demo || demo.auto_refill || demo.refill_locked || networkState?.aircraft_auto?.enabled || ['awaiting_takeoff','deducting'].includes(demo.phase);
+ if (demo) $('fuelMode').value = demo.mode;
+ const autoFill=$('autoRefill');
+ autoFill.disabled=fuelDemoPending||!demo||demo.mode==='timed';
+ autoFill.setAttribute('aria-pressed',String(!!demo?.auto_refill));
+ autoFill.textContent='Auto Refill '+(demo?.auto_refill?'ON':'OFF');
+ const refillHint=demo?.mode==='timed'?'Stop timed fuel mode to enable Auto Refill.':'Auto Refill selects Takeoff mode and waits 10 seconds at 600 L or less.';
+ setFuelText('refillStatus',demo?.refill_locked?
+   (demo.refill_seconds!=null?'Refill starts in '+demo.refill_seconds+'s · ':'')+'Takeoffs and Auto paused until all four tanks reach 900 L.':refillHint);
+ $('retryFuel').textContent=demo?.refill_locked?'Retry refill':'Retry deduction';
+ $('refillFuel').disabled = fuelDemoPending || !demo?.can_refill;
+ $('retryFuel').hidden = !demo?.can_retry;
+ $('retryFuel').disabled = fuelDemoPending || !networkState?.esp32_online;
+ $('clearFuel').hidden = !demo?.can_clear;
+ $('clearFuel').disabled = fuelDemoPending || !networkState?.esp32_online;
+ setFuelText('fuelDemoStatus', fuelDemoError || demo?.detail || (demo ? fuelPhases[demo.phase] : 'Waiting for backend'));
+ setFuelText('fuelDemoWarning', low ? (online ? 'Low fuel · Refill tanks' : 'Last known fuel was low') : '');
+ renderDashboardAlarms();
+}
+function shownBlockReason(reason){
+ // A vehicle on the runway reads as one plain message everywhere.
+ return /^Runway vehicle must be off the runway/i.test(reason||'')?'Runway obstructed':(reason||'');
+}
+function shownTakeoffReason(state){
+ // Routine waits that clear by themselves are not shown as alerts.
+ const reason=state?.takeoff_block_reason||'';
+ return /^Waiting for the previous departure and its fuel deduction/i.test(reason)?'':shownBlockReason(reason);
+}
+function renderDashboardAlarms() {
+ const state=networkState;
+ const vehicle=!!state?.esp32_online&&[state.takeoff_block_reason,state.runway_block_reason].some(r=>shownBlockReason(r)==='Runway obstructed');
+ const runway=state?.runway==='obstructed'||vehicle;
+ const low=state?.low_fuel===true||(!state&&lastFuelTotal!=null&&lastFuelTotal<=lowFuelLimit);
+ const takeoffReason=state?.esp32_online&&state?.takeoff_allowed===false&&shownTakeoffReason(state);
+ // Only one alert: while the runway is obstructed, runway-related takeoff reasons are not repeated.
+ const blocked=takeoffReason&&!(runway&&/^(Runway obstructed|Car or truck detected on Runway)/i.test(takeoffReason))&&takeoffReason;
+ for(const [id,text] of [
+  ['runwayTopAlert',runway?'Runway obstructed':''],
+  ['fuelTopAlert',low?(state?.esp32_online?'Low fuel · Refill tanks':'Last known fuel was low'):''],
+  ['takeoffTopAlert',blocked?'No takeoff · '+blocked.replace(/^Takeoff blocked · 600 L or less remaining\. /i,'No Enough Fuel for takeoff · ').replace(/^Takeoff blocked · /i,''):'']
+ ]){
+  setFuelText(id,text);
+  $(id).hidden=!text;
+ }
+ const armed=alarmContext?.state==='running'&&!alarmsMuted;
+ $('fuelAudio').setAttribute('aria-pressed',String(armed));
+ setFuelText('fuelAudio',armed?'Disable alarms':'Enable alarms');
+ setFuelText('alarmFeedback',alarmError);
+ const alarms=new Set(unacknowledged().map(a=>'movement-'+a.id));
+ if(runway)alarms.add('runway');
+ if(low&&state?.esp32_online)alarms.add('fuel');
+ if(blocked)alarms.add('takeoff');
+ activeAlarms=alarms;
+ if(!armed||!alarms.size){
+  alarmTone?.stop();
+  alarmTone=null;
+  return;
+ }
+ if(!alarmTone)playAlarmTone();
+}
+async function toggleAlarms() {
+ alarmError='';
+ try {
+  if(!alarmsMuted&&alarmContext?.state==='running'){
+   alarmsMuted=true;
+  }else{
+   const Audio=window.AudioContext||window.webkitAudioContext;
+   if(!Audio)throw Error('Alarms are unavailable in this browser');
+   alarmContext??=new Audio();
+   await alarmContext.resume();
+   alarmsMuted=false;
+  }
+  try { localStorage.setItem('airport-fuel-audio-muted',String(alarmsMuted)); } catch {}
+ }catch(error){
+  alarmError=error.message;
+ }
+ renderDashboardAlarms();
+}
+async function requestFuelDemo(body) {
+ if (fuelDemoPending) return;
+ fuelDemoPending = true;
+ fuelDemoError = '';
+ renderFuelDemo();
+ try {
+  await call('/fuel-demo', 'POST', body);
+  await refreshLive();
+ } catch (error) {
+  fuelDemoError = error.message;
+ } finally {
+  fuelDemoPending = false;
+  renderFuelDemo();
+ }
+}
+$('fuelMode').onchange = event => requestFuelDemo({action:'mode', mode:event.target.value});
+$('autoRefill').onclick = () => requestFuelDemo({action:'auto_refill',enabled:!networkState?.fuel_demo?.auto_refill});
+$('refillFuel').onclick = () => requestFuelDemo({action:'refill'});
+$('retryFuel').onclick = () => requestFuelDemo({action:'retry'});
+$('clearFuel').onclick = () => requestFuelDemo({action:'clear'});
+$('fuelAudio').onclick = toggleAlarms;
+
+function flightFor(id){
+ const flights=networkState?.flights||[networkState?.flight].filter(Boolean);
+ return flights.find(f=>(f.aircraft_id||'airplane_001')===id);
+}
+function uid(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');}
+async function call(path, method='GET', body){
+ const response=await fetch(api+path,{method,signal:globalThis.AbortSignal?.timeout?.(5000),cache:'no-store',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+ let data;
+ try{data=await response.json();}catch{
+  if(response.status===501&&path==='/history')throw Error('Restart the airport backend to enable history clearing.');
+  throw Error('Unexpected response from the airport backend (HTTP '+response.status+').');
+ }
+ if(!response.ok)throw Error(data.error||response.statusText);
+ return data;
+}
+function actionResource(body){
+ return body.action==='set_fuel'?'tank_'+body.silo:body.action==='set_car_position'?'car':body.aircraft_id;
+}
+function resourceLabel(resource){return resource.startsWith('tank_')?'Tank '+resource.slice(5):resource==='car'?'Car':airplaneNames[resource];}
+function resourceBusy(resource){
+ const running=networkState?.active_operations||[];
+ if(!networkState?.concurrent_operations){
+  const otherBusy=r=>r===resource||!resource.startsWith('airplane_')||!r.startsWith('airplane_');
+  return [...pendingActions.keys()].some(otherBusy)||running.some(op=>otherBusy(op.resource));
+ }
+ return pendingActions.has(resource)||running.some(op=>op.resource===resource);
+}
+function renderActionStatus(){
+ const messages=new Map(actionMessages);
+ for(const resource of pendingActions.keys())messages.set(resource,'In progress…');
+ for(const op of networkState?.active_operations||[])messages.set(op.resource,op.status==='queued'?op.detail:'In progress…');
+ $('actionResult').textContent=Array.from(messages,([resource,message])=>resourceLabel(resource)+': '+message).join(' | ');
+}
+function fuelManualBlockReason(){
+ const demo=networkState?.fuel_demo;
+ if(!demo?.manual_locked)return '';
+ if(demo.manual_block_reason)return demo.manual_block_reason;
+ if(networkState.aircraft_auto?.enabled){
+  const stop=demo.auto_refill?'Stop Auto and turn off Auto Refill':'Stop Auto';
+  return 'Aircraft Auto Simulation is using Takeoff fuel mode. '+stop+', then set Fuel simulation to Off.';
+ }
+ if(demo.refill_locked)return 'Wait for the refill to finish before changing tank levels.';
+ if(demo.auto_refill)return 'Turn off Auto Refill, then set Fuel simulation to Off to change tank levels.';
+ if(demo.mode==='timed')return 'Timed fuel mode is controlling the tanks. Set Fuel simulation to Off to change tank levels.';
+ if(demo.mode==='takeoff')return 'Takeoff fuel mode manages fuel deductions. Set Fuel simulation to Off after any deduction finishes.';
+ return demo.detail||'Wait for the current fuel operation to finish before changing tank levels.';
+}
+function enableInputs(){
+ const enabled=!!networkState?.esp32_online;
+ const auto=!!networkState?.aircraft_auto?.enabled;
+ const fuelReason=fuelManualBlockReason();
+ $('car').disabled=!enabled||resourceBusy('car');
+ $('fuelManualHint').textContent=fuelReason;
+ $('fuelManualHint').hidden=!fuelReason;
+ for(const el of $('fuelInputs').querySelectorAll('select'))el.disabled=!enabled||!!fuelReason||resourceBusy('tank_'+(Number(el.dataset.i)+1));
+ for(const id of Object.keys(airplaneNames)){
+  const flight=flightFor(id);
+  const button=$(id+'-action');
+  const hint=$(id+'-hint');
+  button.disabled=auto||!enabled||resourceBusy(id)||(id==='airplane_002'&&!networkState?.device?.aircraft_positions?.[id])||(flight?networkState?.takeoff_allowed!==true:networkState?.landing_allowed===false);
+  if(networkState){
+   button.textContent=flight?'Take off':'Land aircraft';
+   const flightStatus=$(id+'-flight');
+   flightStatus.hidden=!!flight;
+   flightStatus.textContent=flight?'':'No active flight';
+   $(id+'-position').textContent='Reported position: '+mapPosition(id);
+  }
+  hint.textContent=flight?(networkState.takeoff_block_reason&&!shownTakeoffReason(networkState)?'':shownTakeoffReason(networkState)||(networkState.runway==='unknown'?'Waiting for runway clearance':'Runway clear')):shownBlockReason(networkState?.runway_block_reason);
+  const queued=networkState?.active_operations?.find(op=>op.resource===id&&op.status==='queued');
+  if(queued){
+   button.textContent='Queued';
+   hint.textContent=queued.detail;
+  }
+  if(auto&&!queued)hint.textContent='Aircraft Auto Simulation is on. Stop Auto to use manual controls.';
+  hint.className='sub'+(auto||queued||flight&&shownTakeoffReason(networkState)?' warn':'');
+ }
+ renderActionStatus();
+}
+let hasControllerReading=false;
+function showTelemetryWarning(message) {
+ const warning=$('telemetryWarning');
+ const text=message ? message + (hasControllerReading ? ' Showing last known data.' : ' No saved readings available.') : '';
+ if(warning.textContent!==text)warning.textContent=text;
+ warning.hidden=!text;
+}
+function showRunwayWarning(runway) {
+ const message=runway==='obstructed'?'Runway obstructed':runway==='unknown'?'Camera data unavailable':'';
+ $('runwayWarning').hidden=!message;
+ setFuelText('runwayWarning',message);
+}
+
+let simulationBusy=false;
+function unacknowledged(){
+ return (networkState?.terminal_monitor?.alerts||[]).filter(a=>a.acknowledged==null);
+}
+function renderMovement(){
+ const panel=$('movementAlerts'), button=$('simulateMovement');
+ const auto=!!networkState?.aircraft_auto?.enabled;
+ button.disabled=auto||simulationBusy||!networkState?.esp32_online;
+ $('movementAutoHint').hidden=!auto;
+ $('movementFeedback').hidden=auto;
+ const alerts=unacknowledged();
+ const key=alerts.map(a=>a.id).join(',');
+ if(panel.alertKey===key||(!key&&panel.alertKey===undefined))return;
+ panel.alertKey=key;
+ panel.replaceChildren();
+ for(const a of alerts){
+  const row=document.createElement('div'), ack=document.createElement('button');
+  row.className='movement-alert';
+  const detail=a.kind==='movement'?'':(a.simulated?' · ':' · Possible ')+a.kind;
+  row.textContent='Unauthorised aircraft movement · '+a.terminal+' · '+airplaneNames[a.aircraft]+detail+' · '+new Date(a.started*1000).toLocaleTimeString();
+  ack.textContent='Acknowledge';
+  ack.onclick=async()=>{
+   ack.disabled=true;
+   try{
+    await call('/terminal-alerts','POST',{action:'acknowledge',id:a.id});
+    await refreshLive();
+   }catch(e){ack.textContent='Retry acknowledgement';}
+   finally{ack.disabled=false;}
+  };
+  row.append(ack);panel.append(row);
+ }
+}
+$('simulateMovement').onclick=async()=>{
+ if($('simulateMovement').disabled)return;
+ simulationBusy=true;renderMovement();
+ const feedback=$('movementFeedback');
+ feedback.textContent='Selecting an available aircraft…';
+ try{
+  const move=await call('/simulate-movement','POST',{command_id:uid()});
+  const label=airplaneNames[move.aircraft_id]+' · '+(move.action==='land'?'Landing':'Takeoff');
+  feedback.textContent=move.status==='queued'?label+' · '+move.detail:label+' in progress…';
+  let result=move;
+  for(let i=0;i<64&&['pending','queued'].includes(result.status);i++){
+   await new Promise(resolve=>setTimeout(resolve,850));
+   result=await call('/commands/'+move.command_id);
+   if(result.status==='pending')feedback.textContent=label+' in progress…';
+  }
+  feedback.textContent=label+(result.status==='applied'?' confirmed.':' · '+(result.detail||result.status)+'. Check model position.');
+ }catch(e){feedback.textContent=e.message;}
+ finally{
+  await refreshLive(true).catch(e=>offline(e.message));
+  simulationBusy=false;renderMovement();
+ }
+};
+
+function offline(message){
+
+ showRunwayWarning(null);
+ showTelemetryWarning(message==='Connecting…' ? '' : 'No incoming data. Backend unreachable.');
+ networkState=null;renderMovement();draw();enableInputs();renderFuelDemo();updateInventory();
+ $('controlSummary').textContent=$('fuelTotal').textContent+' | '+$('fuelStatus').textContent;
+ $('connection').textContent=message;$('status').textContent='Unknown';$('status').className='chip';
+}
+function renderReviews(state){
+ const panel=$('commandReview');
+ if(!panel)return;
+ const reviews=state.reviews||[];
+ const stamp=JSON.stringify(reviews);
+ if(panel.dataset && panel.dataset.stamp===stamp)return;
+ if(panel.dataset)panel.dataset.stamp=stamp;
+ panel.hidden=!reviews.length;
+ if(!reviews.length)return;
+ panel.replaceChildren();
+ const heading=document.createElement('h2');
+ heading.textContent='Verify uncertain commands';panel.appendChild(heading);
+ const note=document.createElement('p');note.className='sub';
+ note.textContent='These settle on their own from live ESP32 readings within about a minute. Confirm one now if you have checked the model.';
+ panel.appendChild(note);
+ for(const item of reviews){
+  const row=document.createElement('div'),button=document.createElement('button');
+  const text=item.resource+' · '+item.action+' · requested '+item.target+' · reported '+(item.actual??'waiting for idle hardware');
+  row.textContent=text+' ';
+  button.className='control';button.disabled=item.actual==null;
+  button.textContent=item.actual===item.target?'Confirm completed':'Confirm not completed';
+  button.onclick=async()=>{
+   if(!confirm(text+'\nCheck the physical model. Confirm this reading without repeating the command?'))return;
+   button.disabled=true;
+   try{await call('/reconcile','POST',{command_id:item.id,actual:item.actual,verified:true});await refreshLive(true);}
+   catch(e){button.disabled=false;alert(e.message);}
+  };
+  row.appendChild(button);panel.appendChild(row);
+ }
+}
+async function refreshLive(force=false){
+ if(force && liveRefresh)await liveRefresh.catch(()=>{});
+ if(liveRefresh)return liveRefresh;
+ liveRefresh=updateLive();
+ try{return await liveRefresh;}finally{liveRefresh=null;}
+}
+async function updateLive(){
+ const needHistory=Date.now()-historyFetchedAt>=2000;
+ const [state,history]=await Promise.all([
+  call('/state'),
+  needHistory ? call('/events?limit=2000').then(records=>{
+   cachedHistory=records;historyFetchedAt=Date.now();return records;
+  }).catch(()=>cachedHistory) : Promise.resolve(cachedHistory)
+ ]);
+
+ if(Number.isFinite(state.server_time_ms))serverOffset=state.server_time_ms-Date.now();
+ networkState=state;renderReviews(state);renderMovement();currentFlight=flightFor(overviewAircraft);
+ $('connection').textContent=state.esp32_online?'ESP32 online':(state.mqtt_connected?'Waiting for ESP32':'Broker disconnected');
+ hasControllerReading=!!state.device;
+ showTelemetryWarning(state.esp32_online ? '' : 'No incoming data from the ESP32.');
+ const model=state.device;
+ const nextLevels=(model?.silo_litres || [null,null,null,null]).map(n=>n==null?null:n/300);
+ lastFuelTotal=state.total_litres ?? (nextLevels.every(Number.isFinite)
+  ? nextLevels.reduce((sum,level)=>sum+level*litresPerLevel,0)
+  : null);
+ renderFuelDemo();
+ $('fuelData').hidden=!model?.silo_litres?.some(Number.isFinite)&&state.total_litres==null;
+ if(nextLevels.some((n,i)=>n!==fuel[i])){fuel.splice(0,4,...nextLevels);silos();}
+ else updateInventory();
+ $('controlSummary').textContent=$('fuelTotal').textContent+' | '+$('fuelStatus').textContent;
+ const aircraftPosition=model?.aircraft_positions?.[overviewAircraft]||(overviewAircraft==='airplane_001'?model?.aircraft_position:null);
+ car=model?.car_position==null?null:model.car_position==='on_runway';
+ parked=aircraftPosition==null?null:aircraftPosition==='parked';
+ $('position').textContent=car==null?'Car position unknown':car?'Car on runway':'Car off runway';
+ $('car').textContent=car?'Remove car from runway':'Move car onto runway';
+ const flights=history.filter(r=>r.category==='flight'&&(r.aircraft_id||'airplane_001')===overviewAircraft);
+ $('air').textContent=state.device?.aircraft_positions?.[overviewAircraft]?(parked?'Parked':'Departed'):'Unknown';
+ if(currentFlight)started=Date.parse(currentFlight.landed);
+ last=flights.find(r=>r.type==='takeoff')?.turnaround_ms||0;
+ $('caption').textContent=currentFlight?'ELAPSED':'LAST CYCLE';
+ draw();
+ $('carPosition').textContent=$('position').textContent;
+ $('status').textContent=({unknown:'Camera offline / unknown',clear:'Clear',obstructed:'Obstructed'})[state.runway];
+ $('status').className=({clear:'chip good',obstructed:'chip warn'})[state.runway]||'chip';
+ showRunwayWarning(state.runway);
+ const version=JSON.stringify(history);
+ if(priorHistory!==version){
+  priorHistory=version;
+  records=history.filter(r=>r.category==='flight'||r.category==='fuel').reverse().map(r=>({time:Date.parse(r.timestamp),type:r.category==='fuel'?'Fuel change':r.type==='land'?'Landing':'Takeoff',aircraft:r.aircraft_name,silo:r.silo,before:r.before_litres,after:r.after_litres,total:r.total_remaining_litres,turnaroundMs:r.turnaround_ms??undefined}));
+  const firstFuel=records.find(r=>r.type==='Fuel change');
+  baseline={time:records[0]?.time||Date.now(),total:firstFuel?firstFuel.total-firstFuel.after+firstFuel.before:lastFuelTotal??0};
+  events=history.slice(0,3).map(r=>[Date.parse(r.timestamp),r.category==='flight'?r.aircraft_name+' · '+r.type:r.category==='runway'?'Runway '+r.type:'Tank '+r.silo+' · '+r.type+' '+r.amount_litres+' L']);
+  renderHistory();historyView();
+ }
+ enableInputs();
+}
+async function command(body){
+ const resource=actionResource(body);
+ if(resourceBusy(resource))return;
+ if(body.action==='takeoff'&&networkState?.takeoff_allowed!==true){actionMessages.set(resource,shownTakeoffReason(networkState)||(networkState?'':'Waiting for backend'));renderActionStatus();return;}
+ const id=uid();pendingActions.set(resource,id);actionMessages.delete(resource);enableInputs();
+ try{
+  let result=await call('/commands','POST',{...body,command_id:id});
+  let status=result.status||'pending';
+  if(status==='queued')await refreshLive(true);
+  for(let i=0;i<64&&['pending','queued'].includes(status);i++){
+   await new Promise(resolve=>setTimeout(resolve,850));result=await call('/commands/'+id);status=result.status;
+  }
+  actionMessages.set(resource,status==='applied'?'Completed.':(result?.detail||'Command '+status+'. Check device state.'));
+ }catch(e){actionMessages.set(resource,e.message);}
+ finally{
+  // Keep this resource reserved until a refreshed snapshot includes its completion.
+  await refreshLive(true).catch(e=>offline(e.message));
+  pendingActions.delete(resource);enableInputs();
+ }
+}
+for(const id of Object.keys(airplaneNames)){
+ $(id+'-action').onclick=()=>{
+  if(networkState?.aircraft_auto?.enabled)return;
+  const flight=flightFor(id);
+  return command({action:flight?'takeoff':'land',flight_id:flight?flight.id:uid(),aircraft_id:id});
+ };
+}
+$('car').onclick=()=>command({action:'set_car_position',position:car?'off_runway':'on_runway'});
+$('fuelInputs').onchange=e=>{
+ const i=Number(e.target.dataset.i),litres=Number(e.target.value)*300;e.target.value=fuel[i];
+ if(fuelManualBlockReason())return;
+ command({action:'set_fuel',silo:i+1,litres});
+};
+$('clearHistory').onclick=async()=>{
+ if(!window.confirm('Permanently clear operations history? The latest tank levels, airplane positions and car position will be kept.'))return;
+ $('clearHistory').disabled=true;
+ const result=$('historyResult');
+ result.textContent='Clearing history…';
+ try{
+  await call('/history','DELETE');
+  if(liveRefresh)await liveRefresh.catch(()=>{});
+  cachedHistory=[];historyFetchedAt=0;priorHistory=null;
+  await refreshLive();
+  result.textContent='History cleared. Graphs refreshed.';
+ }catch(e){result.textContent=e.message;}
+ finally{$('clearHistory').disabled=false;}
+};
+function clockTick(){
+ if(currentFlight||last){const wasParked=parked;parked=!!currentFlight;tick();parked=wasParked;}else{$('timer').textContent='—';$('clock').textContent=(stamp(Date.now())+' '+zoneLabel).trim();}
+}
+async function poll(){const start=Date.now();try{await refreshLive();}catch(e){offline(e.message);}finally{setTimeout(poll,Math.max(0,500-(Date.now()-start)));}}
+silos();historyView();showView();offline('Connecting…');$('fuelData').hidden=true;poll();clockTick();setInterval(clockTick,1000);window.addEventListener('resize',draw);
+</script></body></html>

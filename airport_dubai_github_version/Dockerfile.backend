@@ -1,0 +1,14 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY server.py terminal_monitor.py thingsboard.py dashboard.html widgets.html widget.html control.html widgets.js widgets.css ./
+
+ENV PYTHONUNBUFFERED=1
+EXPOSE 7000
+
+CMD ["python", "-u", "server.py"]
+

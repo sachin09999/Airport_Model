@@ -1,0 +1,11 @@
+# Dependencies & build outputs
+**/node_modules/
+**/.next/
+**/.venv/
+**/__pycache__/
+*.pyc
+
+# Private site config & runtime data
+**/.private/
+**/*.sqlite3
+**/*.log

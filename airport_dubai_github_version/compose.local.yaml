@@ -1,0 +1,10 @@
+name: airport_dubai-local
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    ports:
+      - "127.0.0.1:1883:1883"
+      - "${AIRPORT_LAN_IP:?Set AIRPORT_LAN_IP to the broker LAN address}:1883:1883"
+    volumes:
+      - ./.private/mosquitto.passwd:/mosquitto/config/airport.passwd:ro
+      - ./mosquitto-local.conf:/mosquitto/config/mosquitto.conf:ro

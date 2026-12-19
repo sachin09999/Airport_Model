@@ -1,0 +1,59 @@
+:root {
+  color-scheme: dark;
+  --hud-yellow: #ffe600;
+  --hud-amber: #ffae00;
+  --hud-orange: #ff6d00;
+  --hud-red: #ff1744;
+  --hud-green: #00e676;
+  --hud-cyan: #00e5ff;
+  --hud-white: #ffffff;
+
+  --bg: #080b10;
+  --bg-glow: radial-gradient(ellipse 80% 55% at 75% 0%, rgba(255, 174, 0, 0.11), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 12% 100%, rgba(255, 109, 0, 0.08), transparent 60%);
+  --surface: rgba(8, 11, 16, 0.42);
+  --surface-2: rgba(14, 18, 26, 0.72);
+  --card-yellow: linear-gradient(155deg, rgba(14, 17, 24, 0.78) 0%, rgba(30, 22, 10, 0.68) 100%);
+  --card-orange: linear-gradient(155deg, rgba(18, 15, 14, 0.78) 0%, rgba(36, 20, 10, 0.68) 100%);
+  --border-yellow: rgba(255, 230, 0, 0.72);
+  --border-orange: rgba(255, 109, 0, 0.78);
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --ink: #ffffff;
+  --ink-soft: rgba(255, 255, 255, 0.82);
+  --muted: rgba(255, 255, 255, 0.58);
+  --font-hud: "Chakra Petch", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "SF Mono", Consolas, ui-monospace, Menlo, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+html, body { min-height: 100%; margin: 0; }
+body {
+  background: var(--bg-glow), var(--bg);
+  color: var(--ink);
+  font: 600 14.5px/1.45 var(--font-hud);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+button:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 2px solid var(--hud-yellow);
+  outline-offset: 2px;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.85); }
+}
+@keyframes critGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 23, 68, 0.25); }
+  50% { box-shadow: 0 0 18px rgba(255, 23, 68, 0.65); }
+}
+@keyframes alertSlideIn {
+  0% { opacity: 0; transform: translateX(18px) scale(0.98); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes slowSpin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
