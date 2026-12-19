@@ -34,6 +34,11 @@ body {
   font: 600 14.5px/1.45 var(--font-hud);
   -webkit-font-smoothing: antialiased;
 }
+html:has(.w-shell:not(.dir-shell)),
+body:has(.w-shell:not(.dir-shell)) {
+  background: transparent !important;
+  color-scheme: normal !important;
+}
 h1, h2, h3, p { margin: 0; }
 [hidden] { display: none !important; }
 button:focus-visible, select:focus-visible, a:focus-visible {
