@@ -45,7 +45,11 @@ services:
     environment:
       BACKEND_URL: http://mosquitto:7000
       AIRPORT_CONTROL_TOKEN: ${AIRPORT_CONTROL_TOKEN:-local-dev-token-airport-dubai-01}
+      UI_CONFIG_FILE: /config/ui-config.json
+    volumes:
+      - ui_config_data:/config
 
 volumes:
   airport_data:
+  ui_config_data:
 

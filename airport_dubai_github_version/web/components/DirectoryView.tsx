@@ -60,6 +60,15 @@ export function DirectoryView() {
               >
                 {testMode ? '● Test Mode: ON' : '○ Test Mode: OFF'}
               </button>
+              <Link className="dir-link" href="/airport_dubai/editor.html">
+                UI Size Editor
+              </Link>
+              <Link className="dir-link" href="/airport_dubai/story1.html">
+                Story 1 Demo
+              </Link>
+              <Link className="dir-link" href="/airport_dubai/story1b.html">
+                Story 1B Alerts
+              </Link>
               <Link className="dir-link" href="/airport_dubai">
                 ← Dashboard HUD
               </Link>

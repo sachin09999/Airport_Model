@@ -21,6 +21,7 @@ interface SimStore {
   }>;
   events: HistoryEvent[];
   autoEnabled: boolean;
+  idleStopEnabled: boolean;
   fuelMode: 'off' | 'timed' | 'takeoff';
   autoRefill: boolean;
   nextEventId: number;
@@ -139,6 +140,7 @@ function seedStore(): SimStore {
     ],
     events,
     autoEnabled: false,
+    idleStopEnabled: true,
     fuelMode: 'takeoff',
     autoRefill: false,
     nextEventId: 8,
@@ -205,7 +207,7 @@ export function getSimState(): AirportState {
     aircraft_auto: {
       enabled: s.autoEnabled,
       interval_seconds: 16,
-      idle_stop_enabled: true,
+      idle_stop_enabled: s.idleStopEnabled,
       idle_timeout_seconds: 600,
       stopped_for_inactivity: false,
       completed: s.events.filter((e) => e.category === 'flight').length,
@@ -280,6 +282,7 @@ export function handleSimRequest(path: string, method: string, body: Record<stri
 
   if (method === 'POST' && path === 'aircraft-auto') {
     if (typeof body.enabled === 'boolean') s.autoEnabled = body.enabled;
+    if (typeof body.idle_stop_enabled === 'boolean') s.idleStopEnabled = body.idle_stop_enabled;
     return { status: 200, data: getSimState().aircraft_auto };
   }
 

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { UiConfigLoader } from '@/components/UiConfigLoader';
 
 export const metadata: Metadata = {
   title: 'Airport Dubai · Projector HUD',
@@ -21,7 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <UiConfigLoader />
+        {children}
+      </body>
     </html>
   );
 }

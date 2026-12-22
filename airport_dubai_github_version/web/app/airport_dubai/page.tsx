@@ -731,7 +731,7 @@ export default function DashboardPage() {
             cx={px}
             cy={py}
             r={5}
-            fill={depart ? '#ffe600' : '#00e5ff'}
+            fill={depart ? '#f5b942' : '#f8fafc'}
             aria-label={detail}
             onPointerEnter={(e) => {
               const box = e.currentTarget.getBoundingClientRect();

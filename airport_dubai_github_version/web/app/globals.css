@@ -1,12 +1,12 @@
 :root {
   color-scheme: dark;
-  --hud-yellow: #ffe600;
-  --hud-amber: #ffae00;
-  --hud-orange: #ff6d00;
-  --hud-red: #ff1744;
-  --hud-green: #00e676;
-  --hud-cyan: #00e5ff;
-  --hud-white: #ffffff;
+  --hud-yellow: #f5b942;
+  --hud-amber: #f59e0b;
+  --hud-orange: #ea580c;
+  --hud-red: #ef4444;
+  --hud-green: #22c55e;
+  --hud-cyan: #94a3b8;
+  --hud-white: #f8fafc;
 
   --bg: #080b10;
   --bg-glow: radial-gradient(ellipse 80% 55% at 75% 0%, rgba(255, 174, 0, 0.11), transparent 62%),
