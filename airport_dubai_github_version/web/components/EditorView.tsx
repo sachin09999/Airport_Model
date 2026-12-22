@@ -6,10 +6,11 @@ import './editor.css';
 import { DEFAULT_UI_CONFIG, applyUiConfig, sanitizeUiConfig, type UiConfig } from '@/lib/uiConfig';
 
 const PREVIEWS = [
-  { key: 'story1b', label: 'Story 1B', url: '/airport_dubai/story1b.html?test=1' },
-  { key: 'story1', label: 'Story 1', url: '/airport_dubai/story1.html?test=1' },
+  { key: 'fuel_graph', label: 'Fuel Graph', url: '/airport_dubai/widget.html?id=fuel_graph&test=1' },
   { key: 'tanks', label: 'All Tanks', url: '/airport_dubai/tanks.html?test=1' },
   { key: 'silo1', label: 'Tank 1', url: '/airport_dubai/widget.html?id=silo_1&test=1' },
+  { key: 'story1b', label: 'Story 1B', url: '/airport_dubai/story1b.html?test=1' },
+  { key: 'story1', label: 'Story 1', url: '/airport_dubai/story1.html?test=1' },
   { key: 'car', label: 'Runway Car', url: '/airport_dubai/widget.html?id=car&test=1' },
 ];
 
@@ -21,41 +22,59 @@ type SliderSpec = {
   unit: string;
 };
 
-const GROUPS: Array<{ title: string; items: SliderSpec[] }> = [
-  {
-    title: 'Card Widths',
-    items: [
-      { key: 's1bWidth', label: 'Story 1B Width', min: 340, max: 1000, unit: 'px' },
-      { key: 's1Width', label: 'Story 1 Width', min: 360, max: 1000, unit: 'px' },
-      { key: 'tanksWidth', label: 'All Tanks Width', min: 360, max: 1000, unit: 'px' },
-      { key: 'widgetWidth', label: 'Single Widget Width', min: 240, max: 700, unit: 'px' },
-    ],
-  },
-  {
-    title: 'Spacing & Corners',
-    items: [
-      { key: 'cardPadding', label: 'Card Padding', min: 8, max: 36, unit: 'px' },
-      { key: 'borderRadius', label: 'Corner Radius', min: 0, max: 32, unit: 'px' },
-    ],
-  },
-  {
-    title: 'Text & Buttons',
-    items: [
-      { key: 'titleSize', label: 'Title Size', min: 12, max: 34, unit: 'px' },
-      { key: 'valueSize', label: 'Value / Timer Size', min: 18, max: 60, unit: 'px' },
-      { key: 'labelSize', label: 'Label Size', min: 9, max: 22, unit: 'px' },
-      { key: 'buttonHeight', label: 'Button Height', min: 28, max: 68, unit: 'px' },
-      { key: 'buttonTextSize', label: 'Button Text', min: 10, max: 22, unit: 'px' },
-    ],
-  },
-  {
-    title: 'Glass & Transparency',
-    items: [
-      { key: 'bgOpacity', label: 'Card Opacity', min: 0, max: 100, unit: '%' },
-      { key: 'blurStrength', label: 'Blur Strength', min: 0, max: 28, unit: 'px' },
-    ],
-  },
-];
+const WIDTH_BY_PREVIEW: Record<string, SliderSpec> = {
+  fuel_graph: { key: 'fuelGraphWidth', label: 'Fuel Graph Width', min: 320, max: 1000, unit: 'px' },
+  tanks: { key: 'tanksWidth', label: 'All Tanks Width', min: 360, max: 1000, unit: 'px' },
+  story1b: { key: 's1bWidth', label: 'Story 1B Width', min: 340, max: 1000, unit: 'px' },
+  story1: { key: 's1Width', label: 'Story 1 Width', min: 360, max: 1000, unit: 'px' },
+  silo1: { key: 'widgetWidth', label: 'Tank 1 Width', min: 240, max: 700, unit: 'px' },
+  car: { key: 'widgetWidth', label: 'Runway Car Width', min: 240, max: 700, unit: 'px' },
+};
+
+const HEIGHT_BY_PREVIEW: Record<string, SliderSpec> = {
+  fuel_graph: { key: 'fuelGraphHeight', label: 'Fuel Graph Height', min: 220, max: 700, unit: 'px' },
+  tanks: { key: 'tanksHeight', label: 'All Tanks Height', min: 220, max: 750, unit: 'px' },
+  story1b: { key: 's1bHeight', label: 'Story 1B Height', min: 180, max: 700, unit: 'px' },
+  story1: { key: 's1Height', label: 'Story 1 Height', min: 220, max: 750, unit: 'px' },
+  silo1: { key: 'widgetHeight', label: 'Tank 1 Height', min: 120, max: 550, unit: 'px' },
+  car: { key: 'widgetHeight', label: 'Runway Car Height', min: 120, max: 550, unit: 'px' },
+};
+
+function getGroupsForPreview(previewKey: string): Array<{ title: string; items: SliderSpec[] }> {
+  const widthSpec = WIDTH_BY_PREVIEW[previewKey] || WIDTH_BY_PREVIEW.silo1;
+  const heightSpec = HEIGHT_BY_PREVIEW[previewKey] || HEIGHT_BY_PREVIEW.silo1;
+  const textItems: SliderSpec[] = [
+    { key: 'titleSize', label: 'Title Size', min: 12, max: 34, unit: 'px' },
+  ];
+  if (previewKey !== 'fuel_graph' && previewKey !== 'story1b') {
+    textItems.push({ key: 'valueSize', label: 'Value / Timer Size', min: 18, max: 60, unit: 'px' });
+  }
+  textItems.push({ key: 'labelSize', label: 'Label Size', min: 9, max: 22, unit: 'px' });
+  if (previewKey !== 'silo1') {
+    textItems.push(
+      { key: 'buttonHeight', label: previewKey === 'fuel_graph' ? 'Tab Height' : 'Button Height', min: 28, max: 68, unit: 'px' },
+      { key: 'buttonTextSize', label: previewKey === 'fuel_graph' ? 'Tab Text' : 'Button Text', min: 10, max: 22, unit: 'px' }
+    );
+  }
+  return [
+    { title: 'Card Size', items: [widthSpec, heightSpec] },
+    {
+      title: 'Spacing & Corners',
+      items: [
+        { key: 'cardPadding', label: 'Card Padding', min: 8, max: 36, unit: 'px' },
+        { key: 'borderRadius', label: 'Corner Radius', min: 0, max: 32, unit: 'px' },
+      ],
+    },
+    { title: previewKey === 'fuel_graph' ? 'Text & Tabs' : 'Text & Buttons', items: textItems },
+    {
+      title: 'Glass & Transparency',
+      items: [
+        { key: 'bgOpacity', label: 'Card Opacity', min: 0, max: 100, unit: '%' },
+        { key: 'blurStrength', label: 'Blur Strength', min: 0, max: 28, unit: 'px' },
+      ],
+    },
+  ];
+}
 
 export function EditorView() {
   const [cfg, setCfg] = useState<UiConfig>(DEFAULT_UI_CONFIG);
@@ -84,6 +103,10 @@ export function EditorView() {
       .catch(() => {});
   }, []);
 
+  useEffect(() => {
+    pushToIframe(cfg);
+  }, [activePreview.key]);
+
   const updateKey = (key: keyof UiConfig, val: number) => {
     setCfg((prev) => {
       const next = { ...prev, [key]: val };
@@ -97,6 +120,7 @@ export function EditorView() {
     setStatus('Saving…');
     try {
       localStorage.setItem('airport-ui-config', JSON.stringify(cfg));
+      pushToIframe(cfg);
       const res = await fetch('/airport_dubai/api/v1/ui-config', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -125,10 +149,25 @@ export function EditorView() {
   const handleCopyUrl = async () => {
     const full = `${window.location.origin}${activePreview.url.replace('?test=1', '').replace('&test=1', '')}`;
     try {
-      await navigator.clipboard.writeText(full);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(full);
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = full;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
       setStatus('Copied URL');
       setTimeout(() => setStatus(''), 1800);
-    } catch {}
+    } catch {
+      setStatus('Could not copy URL');
+      setTimeout(() => setStatus(''), 1800);
+    }
   };
 
   return (
@@ -142,7 +181,7 @@ export function EditorView() {
         </div>
 
         <div className="ed-controls">
-          {GROUPS.map((group) => (
+          {getGroupsForPreview(activePreview.key).map((group) => (
             <div className="ed-group" key={group.title}>
               <div className="ed-group-title">{group.title}</div>
               {group.items.map((item) => (

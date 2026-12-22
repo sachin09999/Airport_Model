@@ -1,7 +1,7 @@
 /* Airport Dubai widgets · Professional Smoked-Glass Aviation HUD (no cyan) */
 .w-shell {
-  --w-yellow: #f5b942;
-  --w-amber: #f59e0b;
+  --w-yellow: #4ade80;
+  --w-amber: #22c55e;
   --w-orange: #ea580c;
   --w-red: #ef4444;
   --w-green: #22c55e;
@@ -14,7 +14,7 @@
   --w-card-bg: linear-gradient(160deg, rgba(15, 20, 29, var(--ui-bg-alpha, 0.86)) 0%, rgba(10, 14, 20, var(--ui-bg-alpha-soft, 0.82)) 100%);
   --w-card-orange-bg: linear-gradient(160deg, rgba(18, 17, 22, var(--ui-bg-alpha, 0.86)) 0%, rgba(14, 12, 16, var(--ui-bg-alpha-soft, 0.82)) 100%);
   --w-border: rgba(255, 255, 255, 0.16);
-  --w-border-orange: rgba(245, 158, 11, 0.36);
+  --w-border-orange: rgba(74, 222, 128, 0.40);
   --w-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --w-shadow-orange: 0 12px 32px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   min-height: 100vh;
@@ -74,7 +74,7 @@
   color: var(--w-yellow);
 }
 
-.card-orange .icon-badge { color: #fbbf24; }
+.card-orange .icon-badge { color: #4ade80; }
 .icon-badge .ui-icon { width: 15px; height: 15px; }
 
 /* Card */
@@ -82,6 +82,8 @@
   position: relative;
   width: 100%;
   max-width: var(--ui-widget-width, 30rem);
+  height: var(--ui-widget-height, auto);
+  justify-content: space-between;
   padding: var(--ui-pad, 16px) calc(var(--ui-pad, 16px) + 2px);
   display: flex;
   flex-direction: column;
@@ -102,8 +104,19 @@
   box-shadow: var(--w-shadow-orange);
 }
 
-.card:has(.fuel-graph) { max-width: 32rem; }
-.card:has(.all-tanks-grid) { max-width: var(--ui-tanks-width, 44rem); }
+.card:has(.fuel-graph) {
+  max-width: var(--ui-fuel-graph-width, 512px);
+  height: var(--ui-fuel-graph-height, 420px);
+  min-height: 220px;
+  justify-content: flex-start;
+  overflow: visible;
+}
+.card:has(.all-tanks-grid) {
+  max-width: var(--ui-tanks-width, 44rem);
+  height: var(--ui-tanks-height, 360px);
+  min-height: 220px;
+  justify-content: space-between;
+}
 
 /* Unified 2x2 All Tanks HUD card */
 .all-tanks-grid {
@@ -125,23 +138,23 @@
   flex-wrap: nowrap;
 }
 .all-tank-label {
-  font: 700 14px var(--font-hud);
+  font: 700 var(--ui-label-size, 14px) var(--font-hud);
   letter-spacing: 1px;
   text-transform: uppercase;
   color: var(--w-ink-soft);
   white-space: nowrap;
 }
-.all-tank-status { font-size: 15px; }
+.all-tank-status { font-size: calc(var(--ui-label-size, 14px) + 1px); }
 .all-tank-mid { display: flex; align-items: center; gap: 12px; }
 .all-tank-mini { width: 28px; height: 40px; padding: 4px 3px; flex-shrink: 0; }
 .all-tank-val {
-  font: 800 32px/1 var(--font-hud);
+  font: 800 var(--ui-value-size, 32px)/1 var(--font-hud);
   color: var(--w-ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .all-tank-btns { gap: 5px; margin-top: 2px; }
-.all-tank-btn { height: 34px; padding: 0 4px; font-size: 13px; }
+.all-tank-btn { height: var(--ui-btn-height, 34px); padding: 0 4px; font-size: var(--ui-btn-size, 13px); }
 .all-tanks-total { padding: 12px 14px; }
 @media (max-width: 480px) {
   .all-tanks-grid { grid-template-columns: 1fr; }
@@ -172,7 +185,7 @@
   color: #f8fafc;
 }
 
-.card.card-orange h1 { color: #fbbf24; }
+.card.card-orange h1 { color: #4ade80; }
 .w-shell.light .card h1 { color: #0f172a; }
 .w-shell.light .card.card-orange h1 { color: #b45309; }
 
@@ -344,7 +357,7 @@
   min-width: 0;
   overflow: hidden;
 }
-.tank-readout .value { font-size: clamp(24px, 8.5vw, 36px); white-space: nowrap; }
+.tank-readout .value { font-size: var(--ui-value-size, 36px); white-space: nowrap; }
 .tank-status {
   font: 700 clamp(14px, 4.8vw, 21px)/1.1 var(--font-hud);
   letter-spacing: 0.4px;
@@ -489,15 +502,292 @@
 .timer-row.is-alert .timer-meta .ui-icon { color: #f87171; }
 
 /* Fuel history graph */
-.fuel-graph { width: 100%; min-width: 0; }
-.fuel-graph svg { display: block; width: 100%; height: auto; max-height: 195px; overflow: visible; }
-.fuel-graph text { fill: var(--w-muted); font: 600 12px var(--font-hud); }
-.fuel-graph .grid { stroke: rgba(255, 255, 255, 0.08); stroke-width: 1; }
-.fuel-graph .threshold { stroke: #ef4444; stroke-width: 1.5; stroke-dasharray: 5 4; }
+.fuel-graph { width: 100%; min-width: 0; min-height: 0; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+.fg-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border-radius: 9px;
+  background: rgba(2, 6, 12, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.fg-tab {
+  height: max(26px, calc(var(--ui-btn-height, 44px) - 12px));
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--w-muted);
+  font: 700 var(--ui-btn-size, 12.5px) var(--font-hud);
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.fg-tab:hover { color: var(--w-ink); background: rgba(255, 255, 255, 0.06); }
+.fg-tab.is-active {
+  background: #4ade80;
+  color: #052e16;
+}
+.fg-reading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font: 700 var(--ui-label-size, 12.5px) var(--font-hud);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--w-muted);
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fg-reading-val {
+  color: var(--w-ink);
+  font-size: calc(var(--ui-label-size, 13px) + 1.5px);
+  font-variant-numeric: tabular-nums;
+}
+.fg-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.fg-date-right { display: inline-flex; align-items: center; gap: 7px; }
+.fg-date-chip {
+  font: 700 11.5px var(--font-hud);
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: #4ade80;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+}
+.fg-cal-btn {
+  position: relative;
+  width: 32px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+.fg-cal-btn:hover,
+.fg-cal-btn.is-active {
+  border-color: rgba(74, 222, 128, 0.65);
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+}
+.fg-cal-icon {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.fg-cal-anchor { position: relative; }
+.fg-cal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+.fg-cal-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 21;
+  width: 244px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(74, 222, 128, 0.36);
+  background: linear-gradient(165deg, rgba(14, 19, 28, 0.97) 0%, rgba(9, 13, 19, 0.97) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.fg-cal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fg-cal-month {
+  font: 700 13.5px var(--font-hud);
+  letter-spacing: 0.4px;
+  color: #f8fafc;
+}
+.fg-cal-nav { display: inline-flex; gap: 4px; }
+.fg-cal-nav-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: #e2e8f0;
+  font: 700 15px/1 var(--font-hud);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.fg-cal-nav-btn:hover {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+}
+.fg-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font: 700 10.5px var(--font-hud);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #64748b;
+}
+.fg-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+.fg-cal-day {
+  position: relative;
+  height: 29px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #cbd5e1;
+  font: 600 12px var(--font-hud);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.fg-cal-day:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.fg-cal-day.is-today {
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #4ade80;
+}
+.fg-cal-day.has-data::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.fg-cal-day.is-selected {
+  background: #4ade80;
+  border-color: #4ade80;
+  color: #052e16;
+  font-weight: 800;
+}
+.fg-cal-day.is-selected::after { background: #052e16; }
+.fg-cal-empty { height: 29px; }
+.fg-cal-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.fg-cal-foot-btn {
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  font: 700 11.5px var(--font-hud);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.fg-cal-foot-btn:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.06); }
+.fg-cal-foot-btn.is-accent { color: #4ade80; }
+.fg-cal-foot-btn.is-accent:hover { background: rgba(74, 222, 128, 0.14); }
+.fg-zoom-controls { display: inline-flex; align-items: center; gap: 5px; }
+.fg-ctrl-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font: 700 13px var(--font-hud);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.fg-ctrl-btn:hover:not(:disabled) {
+  border-color: rgba(74, 222, 128, 0.55);
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+}
+.fg-ctrl-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.fg-reset-btn { font-size: 11px; letter-spacing: 0.5px; text-transform: uppercase; }
+.fg-zoom-val {
+  min-width: 40px;
+  text-align: center;
+  font: 700 11.5px var(--font-mono);
+  color: #4ade80;
+}
+.fg-plot { position: relative; width: 100%; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; user-select: none; }
+.fg-plot.is-pannable { cursor: grab; }
+.fg-plot.is-dragging { cursor: grabbing; }
+.fg-tooltip {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  background: rgba(10, 14, 20, 0.94);
+  border: 1px solid rgba(74, 222, 128, 0.65);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.52);
+  white-space: nowrap;
+}
+.fg-tt-val {
+  font: 800 15px/1.1 var(--font-hud);
+  color: #4ade80;
+  font-variant-numeric: tabular-nums;
+}
+.fg-tt-meta {
+  font: 600 11.5px/1.2 var(--font-hud);
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.fuel-graph svg { display: block; width: 100%; height: 100%; max-height: none; overflow: visible; }
+.fuel-graph text { fill: var(--w-muted); font: 600 13px var(--font-hud); }
+.fuel-graph .grid { stroke: rgba(255, 255, 255, 0.10); stroke-width: 1; }
+.fuel-graph .threshold { stroke: #ef4444; stroke-width: 1.8; stroke-dasharray: 6 4; }
+.fuel-graph .fg-guide { stroke: rgba(74, 222, 128, 0.55); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .fuel-graph .fuel-area { fill: url(#fuelAreaGrad); }
-.fuel-graph #fuelAreaGrad stop { stop-color: #f5b942; }
-.fuel-graph .fuel-line { stroke: #f5b942; stroke-width: 2.5; fill: none; stroke-linejoin: round; stroke-linecap: round; }
-.fuel-graph circle { fill: #0f141d; stroke: #f5b942; stroke-width: 2; }
+.fuel-graph #fuelAreaGrad stop { stop-color: #4ade80; }
+.fuel-graph .fuel-line { stroke: #4ade80; stroke-width: 3; fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.fuel-graph .fg-point { cursor: pointer; }
+.fuel-graph .fg-point .fg-hit { fill: transparent; stroke: none; }
+.fuel-graph circle { fill: #0f141d; stroke: #4ade80; stroke-width: 2.5; transition: r 0.12s ease; }
 
 /* Compact mode */
 .compact .card { padding: 11px 13px; gap: 7px; border-radius: 12px; }

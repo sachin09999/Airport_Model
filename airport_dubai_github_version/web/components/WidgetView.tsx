@@ -16,8 +16,10 @@ import {
   WIDGETS,
   apiCall,
   flightFor,
+  formatGal,
   mapPosition,
   shownTakeoffReason,
+  toGallons,
   uid,
 } from '@/lib/airport';
 
@@ -53,6 +55,17 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [serverOffset, setServerOffset] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [ackBusy, setAckBusy] = useState<Record<number, boolean>>({});
+  const [graphTab, setGraphTab] = useState<1 | 2 | 3 | 4>(1); // 1..4 = Tank 1..4
+  const [hoveredPt, setHoveredPt] = useState<number | null>(null);
+  const [fgDate, setFgDate] = useState(''); // YYYY-MM-DD or '' for all
+  const [fgCalOpen, setFgCalOpen] = useState(false);
+  const [fgCalMonth, setFgCalMonth] = useState(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), 1);
+  });
+  const [fgZoom, setFgZoom] = useState(1); // 1x..6x
+  const [fgPan, setFgPan] = useState(0); // normalized 0..1 offset inside zoomed span
+  const [fgDrag, setFgDrag] = useState<{ startX: number; startPan: number; width: number } | null>(null);
 
   const shellClass = [
     'w-shell',
@@ -188,7 +201,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               ))}
             </div>
             <div className="tank-readout">
-              <span className="value">{litres == null ? '—' : `${litres} L`}</span>
+              <span className="value">{litres == null ? '—' : formatGal(litres)}</span>
               <span className={`tank-status ${badgeCls}`}>
                 {level != null ? `${LEVELS[level]} · ${pct}%` : 'Awaiting telemetry'}
               </span>
@@ -214,8 +227,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                   disabled={!online || !!pending || !!state?.fuel_demo?.manual_locked}
                   onClick={() => sendCommand({ action: 'set_fuel', silo: index + 1, litres: targetLitres }, targetLitres)}
                 >
-                  {targetLitres}
-                  <span className="btn-unit">L</span>
+                  {toGallons(targetLitres)}
+                  <span className="btn-unit">gal</span>
                 </button>
               );
             })}
@@ -361,58 +374,383 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   };
 
   const renderFuelGraph = () => {
-    const changes = history
-      .filter((r) => r.category === 'fuel' && Number.isFinite(r.total_remaining_litres))
+    const maxGal = toGallons(900); // 238 gal max per tank
+    const yTicks = [0, toGallons(300), toGallons(600), maxGal]; // 0, 79, 159, 238
+    const threshGal = toGallons(300); // 79 gal low-fuel threshold
+    const currentLitres = device?.silo_litres?.[graphTab - 1] ?? null;
+    const currentGal = currentLitres != null ? toGallons(currentLitres) : null;
+
+    const toDateKey = (ms: number) => {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    const allChanges = history
+      .filter((r) => r.category === 'fuel' && r.silo === graphTab && Number.isFinite(r.after_litres))
       .slice()
-      .reverse();
-    const w = 360;
-    const h = 150;
-    const padL = 38;
-    const padR = 10;
-    const padT = 12;
-    const padB = 22;
-    const y = (val: number) => padT + ((h - padT - padB) * (3600 - val)) / 3600;
-    const points =
-      changes.length > 0
+      .reverse()
+      .map((r) => ({ time: Date.parse(r.timestamp), val: toGallons(r.after_litres ?? 0) }))
+      .filter((c) => Number.isFinite(c.time));
+
+    const hasDataDates = new Set(allChanges.map((c) => toDateKey(c.time)));
+    const todayKey = toDateKey(nowMs);
+    const calYear = fgCalMonth.getFullYear();
+    const calMonthIdx = fgCalMonth.getMonth();
+    const calFirstDay = new Date(calYear, calMonthIdx, 1).getDay();
+    const calDaysInMonth = new Date(calYear, calMonthIdx + 1, 0).getDate();
+    const calMonthLabel = fgCalMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const calCells: Array<{ day: number; key: string } | null> = [];
+    for (let i = 0; i < calFirstDay; i++) calCells.push(null);
+    for (let d = 1; d <= calDaysInMonth; d++) {
+      const key = `${calYear}-${String(calMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      calCells.push({ day: d, key });
+    }
+
+    const selectDate = (nextKey: string) => {
+      setFgDate(nextKey);
+      setFgZoom(1);
+      setFgPan(0);
+      setHoveredPt(null);
+      setFgCalOpen(false);
+    };
+
+    const changes = fgDate ? allChanges.filter((c) => toDateKey(c.time) === fgDate) : allChanges;
+
+    const w = 460;
+    const h = 260;
+    const padL = 62;
+    const padR = 24;
+    const padT = 28;
+    const padB = 48;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const y = (val: number) => padT + (plotH * (maxGal - Math.max(0, Math.min(maxGal, val)))) / maxGal;
+
+    // Horizontal zoom & pan over [0, plotW]
+    const zoom = Math.min(6, Math.max(1, fgZoom));
+    const maxOffset = plotW * (zoom - 1);
+    const panOffset = Math.min(maxOffset, Math.max(0, fgPan * maxOffset));
+    const mapX = (norm: number) => padL + norm * plotW * zoom - panOffset;
+
+    const hasNoDateMatches = Boolean(fgDate && changes.length === 0);
+
+    const points = hasNoDateMatches
+      ? []
+      : changes.length > 0
         ? changes.map((c, i) => {
-            const x =
-              changes.length === 1
-                ? padL + (w - padL - padR) / 2
-                : padL + (i / (changes.length - 1)) * (w - padL - padR);
-            return { x, y: y(c.total_remaining_litres ?? 0) };
+            const norm = changes.length === 1 ? 0.5 : i / (changes.length - 1);
+            return { x: mapX(norm), y: y(c.val), time: c.time, val: c.val };
           })
         : [
-            { x: padL, y: y(state?.total_litres ?? 0) },
-            { x: w - padR, y: y(state?.total_litres ?? 0) },
+            { x: mapX(0), y: y(currentGal ?? 0), time: nowMs, val: currentGal ?? 0 },
+            { x: mapX(1), y: y(currentGal ?? 0), time: nowMs, val: currentGal ?? 0 },
           ];
 
     const lineD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
-    const areaD = `${lineD} L ${points[points.length - 1].x.toFixed(1)} ${(h - padB).toFixed(1)} L ${points[0].x.toFixed(1)} ${(h - padB).toFixed(1)} Z`;
+    const areaD =
+      points.length > 0
+        ? `${lineD} L ${points[points.length - 1].x.toFixed(1)} ${(h - padB).toFixed(1)} L ${points[0].x.toFixed(1)} ${(h - padB).toFixed(1)} Z`
+        : '';
+
+    const fmtTime = (ms: number) =>
+      new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+    const fmtDateShort = (ms: number) =>
+      new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+
+    const activePt = hoveredPt != null && points[hoveredPt] ? points[hoveredPt] : null;
+
+    const setZoomClamped = (nextZoom: number) => {
+      const z = Math.min(6, Math.max(1, Number(nextZoom.toFixed(2))));
+      setFgZoom(z);
+      if (z === 1) setFgPan(0);
+    };
+
+    const handleResetView = () => {
+      setFgZoom(1);
+      setFgPan(0);
+      setFgDate('');
+      setHoveredPt(null);
+    };
 
     return (
       <div className="sub-tile fuel-graph">
-        <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label="Fuel remaining history">
-          <defs>
-            <linearGradient id="fuelAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopOpacity="0.32" />
-              <stop offset="100%" stopOpacity="0.0" />
-            </linearGradient>
-          </defs>
-          {[0, 1800, 3600].map((v) => (
-            <g key={v}>
-              <line className="grid" x1={padL} y1={y(v)} x2={w - padR} y2={y(v)} />
-              <text x={padL - 6} y={y(v) + 3} textAnchor="end">
-                {v}
-              </text>
-            </g>
+        <div className="fg-tabs" role="tablist" aria-label="Select fuel tank graph">
+          {([1, 2, 3, 4] as const).map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              aria-selected={graphTab === tab}
+              className={`fg-tab${graphTab === tab ? ' is-active' : ''}`}
+              onClick={() => {
+                setGraphTab(tab);
+                setHoveredPt(null);
+                setFgZoom(1);
+                setFgPan(0);
+              }}
+            >
+              {`Tank ${tab}`}
+            </button>
           ))}
-          <line className="threshold" x1={padL} y1={y(LOW_FUEL_LIMIT)} x2={w - padR} y2={y(LOW_FUEL_LIMIT)} />
-          <path className="fuel-area" d={areaD} />
-          <path className="fuel-line" d={lineD} />
-          {changes.length > 0 && points.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3} />)}
-        </svg>
-        <div className="sub" style={{ marginTop: 6 }}>
-          {state?.total_litres != null ? `CURRENT: ${state.total_litres.toLocaleString('en-IN')} / 3,600 L` : 'Awaiting telemetry'}
+        </div>
+
+        <div className="fg-toolbar">
+          <div className="fg-date-right">
+            {fgDate && (
+              <button
+                type="button"
+                className="fg-date-chip"
+                onClick={() => selectDate('')}
+                title="Clear date filter"
+              >
+                {`${new Date(`${fgDate}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ×`}
+              </button>
+            )}
+            <div className="fg-cal-anchor">
+              <button
+                type="button"
+                className={`fg-cal-btn${fgDate || fgCalOpen ? ' is-active' : ''}`}
+                onClick={() => setFgCalOpen((v) => !v)}
+                aria-expanded={fgCalOpen}
+                aria-label="Choose date"
+                title={fgDate ? `Date: ${fgDate}` : 'Choose date'}
+              >
+                <svg viewBox="0 0 24 24" className="fg-cal-icon" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="17" rx="3" />
+                  <line x1="8" y1="2.5" x2="8" y2="6" />
+                  <line x1="16" y1="2.5" x2="16" y2="6" />
+                  <line x1="3" y1="9.5" x2="21" y2="9.5" />
+                  <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+                  <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+                  <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+                </svg>
+              </button>
+
+              {fgCalOpen && (
+                <>
+                  <div className="fg-cal-backdrop" onClick={() => setFgCalOpen(false)} />
+                  <div className="fg-cal-popover" role="dialog" aria-label="Calendar">
+                    <div className="fg-cal-head">
+                      <span className="fg-cal-month">{calMonthLabel}</span>
+                      <div className="fg-cal-nav">
+                        <button
+                          type="button"
+                          className="fg-cal-nav-btn"
+                          onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx - 1, 1))}
+                          aria-label="Previous month"
+                        >
+                          ‹
+                        </button>
+                        <button
+                          type="button"
+                          className="fg-cal-nav-btn"
+                          onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx + 1, 1))}
+                          aria-label="Next month"
+                        >
+                          ›
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="fg-cal-weekdays">
+                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
+                        <span key={wd}>{wd}</span>
+                      ))}
+                    </div>
+
+                    <div className="fg-cal-grid">
+                      {calCells.map((cell, idx) =>
+                        cell ? (
+                          <button
+                            key={cell.key}
+                            type="button"
+                            className={[
+                              'fg-cal-day',
+                              cell.key === fgDate ? 'is-selected' : '',
+                              cell.key === todayKey ? 'is-today' : '',
+                              hasDataDates.has(cell.key) ? 'has-data' : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' ')}
+                            onClick={() => selectDate(cell.key)}
+                          >
+                            {cell.day}
+                          </button>
+                        ) : (
+                          <span key={`empty-${idx}`} className="fg-cal-empty" />
+                        )
+                      )}
+                    </div>
+
+                    <div className="fg-cal-foot">
+                      <button type="button" className="fg-cal-foot-btn" onClick={() => selectDate('')}>
+                        Clear
+                      </button>
+                      <button
+                        type="button"
+                        className="fg-cal-foot-btn is-accent"
+                        onClick={() => {
+                          const now = new Date(nowMs);
+                          setFgCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                          selectDate(todayKey);
+                        }}
+                      >
+                        Today
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`fg-plot${zoom > 1 ? (fgDrag ? ' is-dragging' : ' is-pannable') : ''}`}
+          onDoubleClick={handleResetView}
+          onMouseLeave={() => {
+            setHoveredPt(null);
+            setFgDrag(null);
+          }}
+          onWheel={(e) => {
+            e.preventDefault();
+            const delta = e.deltaY < 0 ? 0.35 : -0.35;
+            setZoomClamped(zoom + delta);
+          }}
+          onMouseDown={(e) => {
+            if (zoom <= 1) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            setFgDrag({ startX: e.clientX, startPan: fgPan, width: Math.max(1, rect.width) });
+          }}
+          onMouseMove={(e) => {
+            if (!fgDrag || zoom <= 1) return;
+            const dx = e.clientX - fgDrag.startX;
+            const panDelta = -dx / (fgDrag.width * (zoom - 1) * 0.72);
+            setFgPan(Math.min(1, Math.max(0, fgDrag.startPan + panDelta)));
+          }}
+          onMouseUp={() => setFgDrag(null)}
+        >
+          {activePt && !fgDrag && (
+            <div
+              className="fg-tooltip"
+              style={{
+                left: `${Math.min(82, Math.max(18, (activePt.x / w) * 100))}%`,
+                top: `${Math.max(4, (activePt.y / h) * 100 - 4)}%`,
+              }}
+            >
+              <span className="fg-tt-val">{`${activePt.val} gal`}</span>
+              <span className="fg-tt-meta">{`Tank ${graphTab} · ${fmtDateShort(activePt.time)} ${fmtTime(activePt.time)}`}</span>
+            </div>
+          )}
+
+          <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Tank ${graphTab} fuel history in gallons`}>
+            <defs>
+              <linearGradient id="fuelAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopOpacity="0.30" />
+                <stop offset="100%" stopOpacity="0.0" />
+              </linearGradient>
+              <clipPath id="fgPlotClip">
+                <rect x={padL - 8} y={0} width={plotW + 16} height={h - padB + 8} />
+              </clipPath>
+            </defs>
+            {yTicks.map((v) => (
+              <g key={v}>
+                <line className="grid" x1={padL} y1={y(v)} x2={w - padR} y2={y(v)} />
+                <text x={padL - 10} y={y(v) + 5} textAnchor="end" style={{ fontSize: 13.5 }}>
+                  {v}
+                </text>
+              </g>
+            ))}
+            <text
+              x={16}
+              y={padT + plotH / 2}
+              textAnchor="middle"
+              transform={`rotate(-90 16 ${padT + plotH / 2})`}
+              style={{ fill: '#4ade80', fontWeight: 700, fontSize: 12.5, letterSpacing: '1px' }}
+            >
+              FUEL (GAL)
+            </text>
+            <line className="threshold" x1={padL} y1={y(threshGal)} x2={w - padR} y2={y(threshGal)} />
+
+            {hasNoDateMatches ? (
+              <text
+                x={padL + plotW / 2}
+                y={padT + plotH / 2}
+                textAnchor="middle"
+                style={{ fill: '#94a3b8', fontWeight: 600, fontSize: 13 }}
+              >
+                {`No readings for ${fgDate}`}
+              </text>
+            ) : (
+              <g clipPath="url(#fgPlotClip)">
+                <path className="fuel-area" d={areaD} />
+                <path className="fuel-line" d={lineD} />
+                {activePt && (
+                  <line
+                    className="fg-guide"
+                    x1={activePt.x}
+                    y1={padT}
+                    x2={activePt.x}
+                    y2={h - padB}
+                  />
+                )}
+                {points.map((p, i) => {
+                  const isFirst = i === 0;
+                  const isLast = i === points.length - 1;
+                  const isHov = hoveredPt === i;
+                  const anchor = points.length === 1 ? 'middle' : isFirst ? 'start' : isLast ? 'end' : 'middle';
+                  const labelX = points.length === 1 ? p.x : isFirst ? p.x + 6 : isLast ? p.x - 6 : p.x;
+                  return (
+                    <g
+                      key={i}
+                      className="fg-point"
+                      onMouseEnter={() => {
+                        if (!fgDrag) setHoveredPt(i);
+                      }}
+                    >
+                      <circle className="fg-hit" cx={p.x} cy={p.y} r={18} />
+                      <circle cx={p.x} cy={p.y} r={isHov ? 7 : 5} />
+                      {!isHov && (
+                        <text
+                          x={labelX}
+                          y={Math.max(14, p.y - 12)}
+                          textAnchor={anchor}
+                          style={{ fill: '#f8fafc', fontWeight: 700, fontSize: 12.5 }}
+                        >
+                          {`${p.val} gal`}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+            )}
+
+            {!hasNoDateMatches &&
+              points.map((p, i) => {
+                if (p.x < padL - 6 || p.x > w - padR + 6) return null;
+                const isFirst = i === 0;
+                const isLast = i === points.length - 1;
+                if (!(changes.length <= 5 || isFirst || isLast || i % Math.ceil(points.length / 4) === 0)) return null;
+                const anchor = points.length === 1 ? 'middle' : isFirst ? 'start' : isLast ? 'end' : 'middle';
+                const labelX = points.length === 1 ? p.x : isFirst ? p.x + 6 : isLast ? p.x - 6 : p.x;
+                return (
+                  <text key={`t-${i}`} x={labelX} y={h - 26} textAnchor={anchor} style={{ fontSize: 12.5 }}>
+                    {fmtTime(p.time)}
+                  </text>
+                );
+              })}
+
+            <text
+              x={padL + plotW / 2}
+              y={h - 6}
+              textAnchor="middle"
+              style={{ fill: '#4ade80', fontWeight: 700, fontSize: 12.5, letterSpacing: '1px' }}
+            >
+              TIME
+            </text>
+          </svg>
         </div>
       </div>
     );
@@ -444,7 +782,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                       <span key={k} className={level != null && k <= level ? 'lit' : ''} />
                     ))}
                   </div>
-                  <span className="all-tank-val">{litres == null ? '—' : `${litres} L`}</span>
+                  <span className="all-tank-val">{litres == null ? '—' : formatGal(litres)}</span>
                 </div>
                 <div className="led-track" aria-label={`Tank ${i + 1} ${pct}%`}>
                   <div className={`led-fill${litres != null && litres <= 300 ? ' is-low' : ''}`} style={{ width: `${pct}%` }} />
@@ -462,7 +800,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                           disabled={!online || !!pending || !!state?.fuel_demo?.manual_locked}
                           onClick={() => sendCommand({ action: 'set_fuel', silo: i + 1, litres: target }, target)}
                         >
-                          {target}
+                          {toGallons(target)}
                         </button>
                       );
                     })}
@@ -477,7 +815,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           <div className="all-tank-top">
             <span className="all-tank-label">TOTAL FUEL</span>
             <span className={`tank-status all-tank-status ${total == null ? '' : low ? 'is-danger' : total >= 2700 ? 'is-good' : 'is-warn'}`}>
-              {total == null ? '—' : `${total.toLocaleString('en-IN')} / 3,600 L · ${totalPct}%`}
+              {total == null ? '—' : `${toGallons(total).toLocaleString('en-US')} / ${toGallons(3600).toLocaleString('en-US')} gal · ${totalPct}%`}
             </span>
           </div>
           <div className="led-track" style={{ marginTop: 6 }}>
@@ -538,7 +876,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           <div className="sub-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
               <div className="sub">TOTAL CAPACITY</div>
-              <div className="value">{state?.total_litres != null ? `${state.total_litres.toLocaleString('en-IN')} L` : '—'}</div>
+              <div className="value">{state?.total_litres != null ? formatGal(state.total_litres) : '—'}</div>
             </div>
             <span className={`hud-badge ${state?.low_fuel ? 'is-danger' : 'is-good'}`}>{pct}%</span>
           </div>
@@ -553,7 +891,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       return (
         <div className="sub-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div>
-            <div className="sub">THRESHOLD {LOW_FUEL_LIMIT.toLocaleString('en-IN')} L</div>
+            <div className="sub">THRESHOLD {formatGal(LOW_FUEL_LIMIT)}</div>
             <div className="value">{state?.low_fuel == null ? 'UNKNOWN' : state.low_fuel ? 'LOW FUEL' : 'NORMAL'}</div>
           </div>
           <span className={`hud-badge ${state?.low_fuel ? 'is-danger' : 'is-good'}`}>
@@ -569,7 +907,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       return (
         <div className="sub-tile">
           <div className="sub">RECORDED USAGE</div>
-          <div className="value">{used.toLocaleString('en-IN')} L</div>
+          <div className="value">{formatGal(used)}</div>
         </div>
       );
     }

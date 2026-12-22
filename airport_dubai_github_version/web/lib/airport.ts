@@ -150,7 +150,7 @@ export const FUEL_PHASES: Record<string, string> = {
   hold_empty: 'Tanks empty · refill cycle starts shortly',
   hold_full: 'Tanks full · drain cycle starts shortly',
   awaiting_takeoff: 'Waiting for departure confirmation',
-  deducting: 'Applying the 600 L departure charge',
+  deducting: 'Applying the 159 gal departure charge',
   offline: 'Paused · waiting for live ESP32 telemetry',
   review: 'Fuel operation needs review',
   error: 'Fuel operation paused',
@@ -193,6 +193,16 @@ export const WIDGETS: Record<string, string> = {
   turnaround_time: 'Aircraft turnaround',
   fuel_graph: 'Fuel remaining history',
 };
+
+export const LITRES_TO_GALLONS = 0.2641720524;
+
+export function toGallons(litres: number): number {
+  return Math.round(litres * LITRES_TO_GALLONS);
+}
+
+export function formatGal(litres: number): string {
+  return `${toGallons(litres).toLocaleString('en-US')} gal`;
+}
 
 export function uid(): string {
   const bytes = new Uint8Array(16);

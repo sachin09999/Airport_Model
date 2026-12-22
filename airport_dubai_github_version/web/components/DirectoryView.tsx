@@ -54,7 +54,7 @@ export function DirectoryView() {
                 onClick={toggleTestMode}
                 style={
                   testMode
-                    ? { background: '#ffe600', color: '#0d0d0d', borderColor: '#ffe600', boxShadow: '0 0 14px rgba(255,230,0,0.45)' }
+                    ? { background: '#4ade80', color: '#052e16', borderColor: '#4ade80', boxShadow: '0 0 12px rgba(74,222,128,0.35)' }
                     : undefined
                 }
               >
@@ -81,7 +81,7 @@ export function DirectoryView() {
           const tank = key.startsWith('silo_');
           const allTanks = key === 'all_tanks';
           const readOnly = tank || allTanks || ['turnaround_time', 'fuel_graph', 'airplane_001', 'airplane_002'].includes(key);
-          const height = allTanks ? 370 : tank ? 215 : key === 'fuel_graph' ? 290 : key === 'turnaround_time' ? 295 : readOnly ? 190 : 245;
+          const height = allTanks ? 370 : tank ? 215 : key === 'fuel_graph' ? 380 : key === 'turnaround_time' ? 295 : readOnly ? 190 : 245;
           const width = allTanks ? 620 : tank ? 460 : key === 'fuel_graph' ? 480 : 460;
           const relUrl = allTanks ? '/airport_dubai/tanks.html' : `/airport_dubai/widget.html?id=${key}`;
           const fullUrl = origin ? `${origin}${relUrl}` : relUrl;

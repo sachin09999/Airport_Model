@@ -26,6 +26,8 @@
 .s1-card {
   width: 100%;
   max-width: var(--ui-s1-width, 660px);
+  height: var(--ui-s1-height, 360px);
+  justify-content: space-between;
   padding: var(--ui-pad, 18px);
   border-radius: var(--ui-radius, 16px);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -176,7 +178,7 @@
 }
 
 .s1-timer-label {
-  font: 600 12px var(--font-hud);
+  font: 600 var(--ui-label-size, 12px) var(--font-hud);
   letter-spacing: 0.8px;
   text-transform: uppercase;
   color: #94a3b8;
@@ -242,11 +244,11 @@
 .s1-btn-toggle {
   width: auto;
   padding: 0 14px;
-  height: 42px;
+  height: max(32px, calc(var(--ui-btn-height, 44px) - 2px));
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: #e2e8f0;
-  font-size: 13px;
+  font-size: max(10px, calc(var(--ui-btn-size, 14px) - 1px));
 }
 
 .s1-btn-toggle.is-on {
@@ -257,12 +259,12 @@
 
 .s1-btn-clear {
   width: auto;
-  height: 38px;
+  height: max(30px, calc(var(--ui-btn-height, 44px) - 6px));
   padding: 0 15px;
   background: rgba(239, 68, 68, 0.14);
   border: 1px solid rgba(239, 68, 68, 0.45);
   color: #fecaca;
-  font-size: 13px;
+  font-size: max(10px, calc(var(--ui-btn-size, 14px) - 1px));
 }
 
 .s1-btn-clear:hover:not(:disabled) { background: #ef4444; color: #ffffff; }
@@ -322,7 +324,7 @@
 }
 
 .s1-history-title {
-  font: 700 14px var(--font-hud);
+  font: 700 var(--ui-label-size, 14px) var(--font-hud);
   letter-spacing: 0.8px;
   text-transform: uppercase;
   color: #e2e8f0;

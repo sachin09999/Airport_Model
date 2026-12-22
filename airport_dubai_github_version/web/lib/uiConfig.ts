@@ -1,8 +1,14 @@
 export interface UiConfig {
   s1Width: number;
+  s1Height: number;
   s1bWidth: number;
+  s1bHeight: number;
   tanksWidth: number;
+  tanksHeight: number;
+  fuelGraphWidth: number;
+  fuelGraphHeight: number;
   widgetWidth: number;
+  widgetHeight: number;
   cardPadding: number;
   borderRadius: number;
   titleSize: number;
@@ -16,9 +22,15 @@ export interface UiConfig {
 
 export const DEFAULT_UI_CONFIG: UiConfig = {
   s1Width: 660,
+  s1Height: 360,
   s1bWidth: 580,
+  s1bHeight: 300,
   tanksWidth: 700,
+  tanksHeight: 360,
+  fuelGraphWidth: 540,
+  fuelGraphHeight: 420,
   widgetWidth: 480,
+  widgetHeight: 190,
   cardPadding: 18,
   borderRadius: 16,
   titleSize: 20,
@@ -34,9 +46,15 @@ export function applyUiConfig(cfg: UiConfig) {
   if (typeof document === 'undefined') return;
   const r = document.documentElement.style;
   r.setProperty('--ui-s1-width', `${cfg.s1Width}px`);
+  r.setProperty('--ui-s1-height', `${cfg.s1Height}px`);
   r.setProperty('--ui-s1b-width', `${cfg.s1bWidth}px`);
+  r.setProperty('--ui-s1b-height', `${cfg.s1bHeight}px`);
   r.setProperty('--ui-tanks-width', `${cfg.tanksWidth}px`);
+  r.setProperty('--ui-tanks-height', `${cfg.tanksHeight}px`);
+  r.setProperty('--ui-fuel-graph-width', `${cfg.fuelGraphWidth}px`);
+  r.setProperty('--ui-fuel-graph-height', `${cfg.fuelGraphHeight}px`);
   r.setProperty('--ui-widget-width', `${cfg.widgetWidth}px`);
+  r.setProperty('--ui-widget-height', `${cfg.widgetHeight}px`);
   r.setProperty('--ui-pad', `${cfg.cardPadding}px`);
   r.setProperty('--ui-radius', `${cfg.borderRadius}px`);
   r.setProperty('--ui-title-size', `${cfg.titleSize}px`);
@@ -56,9 +74,15 @@ export function sanitizeUiConfig(raw: Partial<UiConfig>): UiConfig {
   };
   return {
     s1Width: clamp(raw.s1Width, DEFAULT_UI_CONFIG.s1Width, 360, 1200),
+    s1Height: clamp(raw.s1Height, DEFAULT_UI_CONFIG.s1Height, 220, 750),
     s1bWidth: clamp(raw.s1bWidth, DEFAULT_UI_CONFIG.s1bWidth, 340, 1100),
+    s1bHeight: clamp(raw.s1bHeight, DEFAULT_UI_CONFIG.s1bHeight, 180, 700),
     tanksWidth: clamp(raw.tanksWidth, DEFAULT_UI_CONFIG.tanksWidth, 360, 1200),
+    tanksHeight: clamp(raw.tanksHeight, DEFAULT_UI_CONFIG.tanksHeight, 220, 750),
+    fuelGraphWidth: clamp(raw.fuelGraphWidth, DEFAULT_UI_CONFIG.fuelGraphWidth, 320, 1000),
+    fuelGraphHeight: clamp(raw.fuelGraphHeight, DEFAULT_UI_CONFIG.fuelGraphHeight, 220, 700),
     widgetWidth: clamp(raw.widgetWidth, DEFAULT_UI_CONFIG.widgetWidth, 240, 800),
+    widgetHeight: clamp(raw.widgetHeight, DEFAULT_UI_CONFIG.widgetHeight, 120, 550),
     cardPadding: clamp(raw.cardPadding, DEFAULT_UI_CONFIG.cardPadding, 8, 40),
     borderRadius: clamp(raw.borderRadius, DEFAULT_UI_CONFIG.borderRadius, 0, 32),
     titleSize: clamp(raw.titleSize, DEFAULT_UI_CONFIG.titleSize, 12, 36),

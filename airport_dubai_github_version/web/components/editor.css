@@ -44,7 +44,7 @@
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-.ed-back:hover { color: #f8fafc; border-color: rgba(245, 185, 66, 0.5); }
+.ed-back:hover { color: #f8fafc; border-color: rgba(74, 222, 128, 0.5); }
 
 .ed-controls {
   flex: 1;
@@ -65,7 +65,7 @@
   font: 700 11px var(--font-hud);
   letter-spacing: 1.4px;
   text-transform: uppercase;
-  color: #f5b942;
+  color: #4ade80;
   padding-bottom: 4px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -86,7 +86,7 @@
 
 .ed-val {
   font: 700 12.5px var(--font-mono);
-  color: #f5b942;
+  color: #4ade80;
 }
 
 .ed-range {
@@ -105,7 +105,7 @@
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: #f5b942;
+  background: #4ade80;
   border: 2px solid #0b0f16;
   cursor: pointer;
 }
@@ -123,8 +123,8 @@
   height: 42px;
   border-radius: 10px;
   border: 0;
-  background: #f5b942;
-  color: #0b0f16;
+  background: #4ade80;
+  color: #052e16;
   font: 800 14px var(--font-hud);
   letter-spacing: 0.9px;
   text-transform: uppercase;
@@ -151,7 +151,7 @@
   cursor: pointer;
 }
 
-.ed-btn-sec:hover { border-color: rgba(245, 185, 66, 0.5); color: #f8fafc; }
+.ed-btn-sec:hover { border-color: rgba(74, 222, 128, 0.5); color: #f8fafc; }
 
 .ed-toast {
   font: 600 12px var(--font-hud);
@@ -198,9 +198,9 @@
 }
 
 .ed-tab.is-active {
-  background: #f5b942;
-  border-color: #f5b942;
-  color: #0b0f16;
+  background: #4ade80;
+  border-color: #4ade80;
+  color: #052e16;
 }
 
 .ed-canvas {
@@ -229,6 +229,7 @@
   height: 100%;
   border: 0;
   background: transparent;
+  color-scheme: normal;
 }
 
 @media (max-width: 860px) {

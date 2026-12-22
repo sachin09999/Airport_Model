@@ -26,6 +26,8 @@
 .s1b-card {
   width: 100%;
   max-width: var(--ui-s1b-width, 580px);
+  height: var(--ui-s1b-height, 300px);
+  justify-content: space-between;
   padding: var(--ui-pad, 18px);
   border-radius: var(--ui-radius, 16px);
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -78,13 +80,13 @@
 .s1b-dot.online { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); }
 
 .s1b-btn-alarm {
-  height: 40px;
+  height: max(30px, calc(var(--ui-btn-height, 44px) - 4px));
   padding: 0 15px;
   border-radius: 10px;
   border: 1px solid #f5b942;
   background: #f5b942;
   color: #0b0f16;
-  font: 800 13px var(--font-hud);
+  font: 800 max(10px, calc(var(--ui-btn-size, 14px) - 1px)) var(--font-hud);
   letter-spacing: 0.8px;
   text-transform: uppercase;
   white-space: nowrap;
@@ -143,7 +145,7 @@
 .s1b-alert-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
 .s1b-alert-icon { color: #f87171; display: inline-flex; flex-shrink: 0; }
 .s1b-alert-title { font: 800 15px var(--font-hud); letter-spacing: 0.6px; text-transform: uppercase; color: #ffffff; }
-.s1b-alert-meta { font: 600 12.5px var(--font-hud); color: #fecaca; opacity: 0.9; }
+.s1b-alert-meta { font: 600 var(--ui-label-size, 12.5px) var(--font-hud); color: #fecaca; opacity: 0.9; }
 
 .s1b-btn-ack {
   height: 35px;
@@ -218,7 +220,7 @@
 }
 
 .s1b-auto-title {
-  font: 700 15px var(--font-hud);
+  font: 700 calc(var(--ui-label-size, 13px) + 2px) var(--font-hud);
   letter-spacing: 0.8px;
   text-transform: uppercase;
   color: #f8fafc;
@@ -253,13 +255,13 @@
 }
 
 .s1b-btn-auto {
-  height: 38px;
+  height: max(30px, calc(var(--ui-btn-height, 44px) - 6px));
   padding: 0 16px;
   border-radius: 9px;
   border: 1px solid #22c55e;
   background: #22c55e;
   color: #052e16;
-  font: 800 13px var(--font-hud);
+  font: 800 max(10px, calc(var(--ui-btn-size, 14px) - 1px)) var(--font-hud);
   letter-spacing: 0.8px;
   text-transform: uppercase;
   cursor: pointer;

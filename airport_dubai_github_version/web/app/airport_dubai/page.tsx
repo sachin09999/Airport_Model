@@ -10,6 +10,8 @@ import {
   HistoryEvent,
   LEVELS,
   LITRES_PER_LEVEL,
+  formatGal,
+  toGallons,
   LOW_FUEL_LIMIT,
   apiCall,
   flightFor,
@@ -374,7 +376,7 @@ export default function DashboardPage() {
       for (let y = -23; y <= 22; y += 9) g.fillRect(x, y, 24, 4);
     }
     for (let x = -330; x < 332; x += 18) {
-      g.fillStyle = '#ffe600';
+      g.fillStyle = '#4ade80';
       g.fillRect(x, -39, 2, 2);
       g.fillRect(x, 37, 2, 2);
     }
@@ -678,7 +680,7 @@ export default function DashboardPage() {
         ? `${r.aircraft_name || 'Aircraft'} · ${r.type}`
         : r.category === 'runway'
           ? `Runway ${r.type}`
-          : `Tank ${r.silo} · ${r.type} ${r.amount_litres} L`;
+          : `Tank ${r.silo} · ${r.type} ${formatGal(r.amount_litres ?? 0)}`;
     return { id: r.id, time: Date.parse(r.timestamp), msg };
   });
 
@@ -731,7 +733,7 @@ export default function DashboardPage() {
             cx={px}
             cy={py}
             r={5}
-            fill={depart ? '#f5b942' : '#f8fafc'}
+            fill={depart ? '#4ade80' : '#f8fafc'}
             aria-label={detail}
             onPointerEnter={(e) => {
               const box = e.currentTarget.getBoundingClientRect();
@@ -806,9 +808,9 @@ export default function DashboardPage() {
     return (
       <svg viewBox={`0 0 ${width} 166`} role="group" aria-label="Total fuel history">
         {[
-          ['3,600 L', 3600],
-          ['1,500 L', 1500],
-          ['0 L', 0],
+          [formatGal(3600), 3600],
+          [formatGal(1500), 1500],
+          ['0 gal', 0],
         ].map(([lbl, val]) => (
           <g key={String(lbl)}>
             <text x={left - 8} y={y(Number(val)) + 4} textAnchor="end" fill="#b3c4cf" fontSize="11">
@@ -823,11 +825,11 @@ export default function DashboardPage() {
             />
           </g>
         ))}
-        <path d={d} fill="none" stroke="#ffe600" strokeWidth="3" />
+        <path d={d} fill="none" stroke="#4ade80" strokeWidth="3" />
         {changes.map((row, i) => {
           const delta = (row.after ?? 0) - (row.before ?? 0);
-          const action = `${delta > 0 ? 'Filled ' : 'Used '}${Math.abs(delta)} L`;
-          const detail = `${action} · Tank ${row.silo} · ${formatStamp(row.time)} · ${row.before} → ${row.after} L · Total ${row.total} L`;
+          const action = `${delta > 0 ? 'Filled ' : 'Used '}${formatGal(Math.abs(delta))}`;
+          const detail = `${action} · Tank ${row.silo} · ${formatStamp(row.time)} · ${toGallons(row.before ?? 0)} → ${formatGal(row.after ?? 0)} · Total ${formatGal(row.total ?? 0)}`;
           return (
             <circle
               key={`fpt-${i}`}
@@ -912,7 +914,7 @@ export default function DashboardPage() {
             }}
             style={
               testMode
-                ? { background: '#ffe600', color: '#0d0d0d', borderColor: '#ffe600', boxShadow: '0 0 14px rgba(255,230,0,0.45)', padding: '6px 12px', fontSize: 12.5 }
+                ? { background: '#4ade80', color: '#052e16', borderColor: '#4ade80', boxShadow: '0 0 12px rgba(74,222,128,0.35)', padding: '6px 12px', fontSize: 12.5 }
                 : { padding: '6px 12px', fontSize: 12.5 }
             }
           >
@@ -1043,12 +1045,12 @@ export default function DashboardPage() {
             <div>
               <div className="section">
                 <h2>Fuel inventory</h2>
-                <span className="meta">4 TANKS · 900 L EACH</span>
+                <span className="meta">4 TANKS · {toGallons(900)} GAL EACH</span>
               </div>
               <div className="glass actions" style={{ marginBottom: 14, flexWrap: 'wrap' }}>
                 <div>
                   <span className="meta">Total remaining</span>{' '}
-                  <strong>{totalFuel != null ? `${totalFuel.toLocaleString('en-IN')} / 3,600 L` : 'Unknown'}</strong>
+                  <strong>{totalFuel != null ? `${toGallons(totalFuel).toLocaleString('en-US')} / ${toGallons(3600).toLocaleString('en-US')} gal` : 'Unknown'}</strong>
                 </div>
                 <span className={totalFuel == null ? 'chip' : lowFuel ? 'chip warn' : 'chip good'}>
                   {totalFuel == null ? 'Fuel status unknown' : lowFuel ? 'Low fuel' : 'Fuel above threshold'}
@@ -1060,7 +1062,7 @@ export default function DashboardPage() {
                     <h3>Fuel tank {i + 1}</h3>
                     <div className="middle">
                       <div>
-                        <div className="level">{n == null ? 'Unknown' : `${n * LITRES_PER_LEVEL} L`}</div>
+                        <div className="level">{n == null ? 'Unknown' : formatGal(n * LITRES_PER_LEVEL)}</div>
                         <div className="sub">{n != null ? LEVELS[n] : ''}</div>
                       </div>
                       <div className="tank">
@@ -1163,7 +1165,7 @@ export default function DashboardPage() {
                           <td>{r.type}</td>
                           <td>
                             {r.type === 'Fuel change'
-                              ? `Tank ${r.silo} · ${r.before} → ${r.after} L · Total ${r.total} L`
+                              ? `Tank ${r.silo} · ${toGallons(r.before ?? 0)} → ${formatGal(r.after ?? 0)} · Total ${formatGal(r.total ?? 0)}`
                               : `${r.aircraft || 'Unassigned'} · ${
                                   r.type === 'Landing'
                                     ? 'Turnaround started'
@@ -1413,10 +1415,10 @@ export default function DashboardPage() {
             </div>
             <p className="sub">
               {demo?.refill_locked
-                ? `${demo.refill_seconds != null ? `Refill starts in ${demo.refill_seconds}s · ` : ''}Takeoffs and Auto paused until all four tanks reach 900 L.`
+                ? `${demo.refill_seconds != null ? `Refill starts in ${demo.refill_seconds}s · ` : ''}Takeoffs and Auto paused until all four tanks reach ${formatGal(900)}.`
                 : demo?.mode === 'timed'
                   ? 'Stop timed fuel mode to enable Auto Refill.'
-                  : 'Auto Refill selects Takeoff mode and waits 10 seconds at 600 L or less.'}
+                  : 'Auto Refill selects Takeoff mode and waits 10 seconds at 159 gal or less.'}
             </p>
             <p className="sub">{fuelDemoError || demo?.detail || (demo ? FUEL_PHASES[demo.phase] : 'Waiting for backend')}</p>
             {lowFuel && <p className="warn">{online ? 'Low fuel · Refill tanks' : 'Last known fuel was low'}</p>}
@@ -1424,7 +1426,7 @@ export default function DashboardPage() {
 
           <div className="section">
             <h2>Fuel levels</h2>
-            <span className="meta">300 L per step</span>
+            <span className="meta">{formatGal(300)} per step</span>
           </div>
           {fuelManualBlockReason && <p className="sub warn" style={{ marginBottom: 12 }}>{fuelManualBlockReason}</p>}
           <div className="silos control-fuel">
@@ -1447,7 +1449,7 @@ export default function DashboardPage() {
                   )}
                   {LEVELS.map((label, k) => (
                     <option key={k} value={k}>
-                      {label} · {k * LITRES_PER_LEVEL} L
+                      {label} · {formatGal(k * LITRES_PER_LEVEL)}
                     </option>
                   ))}
                 </select>
@@ -1456,7 +1458,7 @@ export default function DashboardPage() {
           </div>
 
           <p className="sub" style={{ marginTop: 10 }}>
-            {totalFuel != null ? `${totalFuel.toLocaleString('en-IN')} / 3,600 L` : 'Unknown'} remaining ·{' '}
+            {totalFuel != null ? `${toGallons(totalFuel).toLocaleString('en-US')} / ${toGallons(3600).toLocaleString('en-US')} gal` : 'Unknown'} remaining ·{' '}
             {totalFuel == null ? 'Fuel status unknown' : lowFuel ? 'Low fuel' : 'Fuel above threshold'}
           </p>
 
