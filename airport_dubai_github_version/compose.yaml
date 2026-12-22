@@ -41,7 +41,7 @@ services:
     depends_on:
       - backend
     ports:
-      - "${AIRPORT_WEB_HOST_PORT:-3000}:3000"
+      - "${AIRPORT_WEB_HOST_PORT:-2323}:3000"
     environment:
       BACKEND_URL: http://mosquitto:7000
       AIRPORT_CONTROL_TOKEN: ${AIRPORT_CONTROL_TOKEN:-local-dev-token-airport-dubai-01}
