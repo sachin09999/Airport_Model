@@ -439,13 +439,19 @@ def camera_message(topic, data, source, retained):
 def mqtt_start():
     global mqtt_client, local_mqtt_client
     transport = os.getenv("AIRPORT_MQTT_TRANSPORT", "dual")
-    if transport not in ("dual", "cloud", "bridge"):
-        raise ValueError("AIRPORT_MQTT_TRANSPORT must be dual, cloud or bridge")
+    if transport not in ("dual", "cloud", "bridge", "local"):
+        raise ValueError("AIRPORT_MQTT_TRANSPORT must be dual, cloud, bridge or local")
     if transport == "bridge":
         mqtt_client = mqtt_subscriber(
             "bridge", "127.0.0.1", int(os.getenv("AIRPORT_MOSQUITTO_PORT", "1884")),
             {f"{source}/": source for source in BRIDGE_SOURCES},
         )
+    elif transport == "local":
+        local_mqtt_client = mqtt_subscriber(
+            "local", os.getenv("AIRPORT_MOSQUITTO_HOST", "127.0.0.1"),
+            int(os.getenv("AIRPORT_MOSQUITTO_PORT", "1883")), {"": "local"},
+        )
+        mqtt_client = local_mqtt_client
     else:
         if transport == "dual" and not os.getenv("AIRPORT_LOCAL_PASSWORD"):
             print("AIRPORT_LOCAL_PASSWORD is not set. Continuing with cloud MQTT only.", flush=True)
@@ -459,7 +465,7 @@ def mqtt_start():
             8883, {"": "cloud"},
         )
     mqtt_client.loop_start()
-    if local_mqtt_client is not None:
+    if local_mqtt_client is not None and local_mqtt_client is not mqtt_client:
         local_mqtt_client.loop_start()
 
 
@@ -493,7 +499,7 @@ def mqtt_subscriber(source, host, port, prefixes):
         global connected, last_device, device_broker
         with lock:
             peer = mqtt_client if source == "local" else local_mqtt_client
-            connected = peer is not None and peer.is_connected()
+            connected = peer is not None and peer is not client and peer.is_connected()
             if device_broker in prefixes.values():
                 last_device = 0
                 device_broker = None
@@ -1604,7 +1610,7 @@ if __name__=="__main__":
                 os.environ.setdefault(key,value)
     if not os.getenv("AIRPORT_CONTROL_TOKEN"):
         raise SystemExit("Configure AIRPORT_CONTROL_TOKEN before starting.")
-    if os.getenv("AIRPORT_MQTT_TRANSPORT","dual") != "bridge" and not os.getenv("MQTT_HOST"):
+    if os.getenv("AIRPORT_MQTT_TRANSPORT","dual") not in ("bridge", "local") and not os.getenv("MQTT_HOST"):
         raise SystemExit("Missing MQTT_HOST. Run python deploy.py configure.")
     os.environ.setdefault("AIRPORT_REQUIRE_REVISION","1")
     http_port = 7000
