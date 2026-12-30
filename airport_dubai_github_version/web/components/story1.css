@@ -5,8 +5,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  background: transparent;
+  padding: 16px;
+  background: radial-gradient(ellipse 80% 55% at 50% 0%, rgba(var(--ui-accent-rgb, 74, 222, 128), 0.08), transparent 65%), #070a0f;
   font-family: var(--font-hud);
   color: #f8fafc;
 }
@@ -25,46 +25,46 @@
 
 .s1-card {
   width: 100%;
-  max-width: var(--ui-s1-width, 660px);
-  height: var(--ui-s1-height, 360px);
-  justify-content: space-between;
-  padding: var(--ui-pad, 18px);
-  border-radius: var(--ui-radius, 16px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: linear-gradient(160deg, rgba(15, 20, 29, var(--ui-bg-alpha, 0.88)) 0%, rgba(10, 14, 20, var(--ui-bg-alpha-soft, 0.84)) 100%);
+  max-width: min(94vw, 1020px);
+  height: auto;
+  min-height: var(--ui-s1-height, 420px);
+  padding: 28px 30px;
+  border-radius: var(--ui-radius, 18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: linear-gradient(160deg, rgba(13, 18, 26, 0.96) 0%, rgba(9, 13, 19, 0.95) 100%);
   backdrop-filter: blur(var(--ui-blur, 14px));
   -webkit-backdrop-filter: blur(var(--ui-blur, 14px));
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 18px;
 }
 
 .s1-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 .s1-title {
-  font: 800 var(--ui-title-size, 22px)/1.1 var(--font-hud);
-  letter-spacing: 1px;
+  font: 800 clamp(24px, 2.4vw, 32px)/1.1 var(--font-hud);
+  letter-spacing: 1.1px;
   text-transform: uppercase;
   color: #f8fafc;
 }
 
-.s1-header-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.s1-header-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 
 .s1-pill {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
+  gap: 9px;
+  padding: 7px 16px;
   border-radius: 999px;
-  font: 700 12px var(--font-hud);
+  font: 700 13.5px var(--font-hud);
   letter-spacing: 0.9px;
   text-transform: uppercase;
   border: 1px solid rgba(255, 255, 255, 0.16);
@@ -84,25 +84,106 @@
   color: #f87171;
 }
 
-.s1-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
-.s1-dot.online { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22); }
+.s1-dot { width: 10px; height: 10px; border-radius: 50%; background: #64748b; }
+.s1-dot.online {
+  background: var(--ui-accent, #22c55e);
+  box-shadow: 0 0 0 4px rgba(var(--ui-accent-rgb, 34, 197, 94), 0.25);
+  animation: s1Pulse 1.8s ease-in-out infinite;
+}
 
 /* Row 1: Two Aircraft Cards */
 .s1-aircraft-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+  gap: 18px;
 }
 
 .s1-plane-card {
-  border-radius: 14px;
-  padding: 15px 16px;
-  background: rgba(7, 10, 16, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 22px 24px;
+  background: rgba(7, 10, 16, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  transition: border-color 0.2s ease;
+  gap: 16px;
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.s1-plane-card.is-parked {
+  border-color: rgba(var(--ui-accent-rgb, 74, 222, 128), 0.55);
+  animation: s1CardGlow 2.8s ease-in-out infinite;
+}
+.s1-plane-card.is-parked .s1-plane-icon .ui-icon {
+  animation: s1PlaneBreathe 2.4s ease-in-out infinite;
+}
+.s1-plane-card.is-departed .s1-plane-icon .ui-icon {
+  animation: s1PlaneFloat 2.8s ease-in-out infinite;
+}
+.s1-plane-card.is-moving .s1-plane-icon .ui-icon {
+  animation: s1Pulse 1.1s ease-in-out infinite;
+}
+.s1-plane-icon {
+  width: 48px !important;
+  height: 48px !important;
+}
+.s1-plane-icon .ui-icon {
+  width: 26px !important;
+  height: 26px !important;
+}
+.s1-plane-name {
+  font-size: 22px !important;
+}
+.s1-status-badge {
+  font-size: 13px !important;
+  padding: 6px 14px !important;
+}
+.s1-timer-box {
+  padding: 18px 20px !important;
+}
+.s1-timer-label {
+  font-size: 13.5px !important;
+}
+.s1-timer-val {
+  font-size: clamp(34px, 3.6vw, 46px) !important;
+}
+.s1-plane-card.is-parked .s1-timer-val {
+  animation: s1TimerPulse 2s ease-in-out infinite;
+}
+.s1-btn {
+  height: 54px !important;
+  font-size: 16px !important;
+}
+.s1-auto-card {
+  padding: 18px 22px !important;
+}
+.s1-auto-title {
+  font-size: 17px !important;
+}
+.s1-history-bar {
+  padding: 16px 22px !important;
+}
+.s1-history-title {
+  font-size: 16px !important;
+}
+
+@keyframes s1Pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.2); opacity: 0.72; }
+}
+@keyframes s1PlaneFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes s1PlaneBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.12); }
+}
+@keyframes s1CardGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(var(--ui-accent-rgb, 74, 222, 128), 0.08); }
+  50% { box-shadow: 0 0 24px rgba(var(--ui-accent-rgb, 74, 222, 128), 0.24); }
+}
+@keyframes s1TimerPulse {
+  0%, 100% { text-shadow: 0 0 0px rgba(var(--ui-accent-rgb, 74, 222, 128), 0); }
+  50% { text-shadow: 0 0 18px rgba(var(--ui-accent-rgb, 74, 222, 128), 0.5); }
 }
 
 .s1-plane-card.is-parked { border-color: rgba(34, 197, 94, 0.45); }
@@ -221,18 +302,18 @@
 }
 
 .s1-btn-takeoff {
-  background: #f5b942;
-  border-color: #f5b942;
-  color: #0b0f16;
+  background: var(--ui-accent, #4ade80);
+  border-color: var(--ui-accent, #4ade80);
+  color: var(--ui-accent-ink, #07120b);
 }
 
 .s1-btn-auto {
   width: auto;
   min-width: 145px;
   padding: 0 18px;
-  background: #22c55e;
-  border-color: #22c55e;
-  color: #052e16;
+  background: var(--ui-accent, #4ade80);
+  border-color: var(--ui-accent, #4ade80);
+  color: var(--ui-accent-ink, #07120b);
 }
 
 .s1-btn-auto.is-running {
@@ -252,9 +333,9 @@
 }
 
 .s1-btn-toggle.is-on {
-  border-color: rgba(245, 185, 66, 0.55);
-  background: rgba(245, 185, 66, 0.14);
-  color: #f5b942;
+  border-color: rgba(var(--ui-accent-rgb, 74, 222, 128), 0.55);
+  background: rgba(var(--ui-accent-rgb, 74, 222, 128), 0.14);
+  color: var(--ui-accent, #4ade80);
 }
 
 .s1-btn-clear {
@@ -273,8 +354,8 @@
 .s1-auto-card {
   border-radius: 14px;
   padding: 14px 16px;
-  background: rgba(7, 10, 16, 0.55);
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(7, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -283,10 +364,10 @@
 }
 
 .s1-auto-title {
-  font: 800 16px var(--font-hud);
+  font: 800 14.5px var(--font-hud);
   letter-spacing: 0.9px;
   text-transform: uppercase;
-  color: #fbbf24;
+  color: #f8fafc;
 }
 
 .s1-auto-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
@@ -294,28 +375,28 @@
 .s1-countdown {
   padding: 7px 13px;
   border-radius: 8px;
-  font: 800 15px var(--font-hud);
+  font: 800 13.5px var(--font-hud);
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: #fbbf24;
-  background: rgba(245, 158, 11, 0.12);
-  border: 1px solid rgba(245, 158, 11, 0.38);
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .s1-countdown.is-running {
-  color: #4ade80;
-  background: rgba(34, 197, 94, 0.12);
-  border-color: rgba(34, 197, 94, 0.45);
+  color: var(--ui-accent, #4ade80);
+  background: rgba(var(--ui-accent-rgb, 74, 222, 128), 0.14);
+  border-color: rgba(var(--ui-accent-rgb, 74, 222, 128), 0.45);
 }
 
 /* Row 3: History Bar */
 .s1-history-bar {
   border-radius: 12px;
   padding: 12px 16px;
-  background: rgba(7, 10, 16, 0.48);
-  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(7, 10, 16, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   display: flex;
   align-items: center;
   justify-content: space-between;

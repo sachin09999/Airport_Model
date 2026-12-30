@@ -1,0 +1,100 @@
+========================================================================
+AIRPORT DUBAI MODEL — VIDEO DEMO SCRIPT (WIDGETS & CLICK GUIDE)
+========================================================================
+Base URL (Local): http://127.0.0.1:5656
+Tip: Add ?test=1 (or &test=1) when recording WITHOUT physical ESP32 hardware.
+     Remove ?test=1 when recording WITH the real ESP32 model connected.
+
+ALL-IN-ONE DASHBOARD (optional backup):
+  AR HUD:          http://127.0.0.1:5656/airport_dubai/hud
+  UI Size Editor:  http://127.0.0.1:5656/airport_dubai/editor.html
+
+------------------------------------------------------------------------
+VIDEO 1 — AIRCRAFT TURNAROUND TIME
+------------------------------------------------------------------------
+Widget URL:
+  Main Widget:     http://127.0.0.1:5656/airport_dubai/story1.html?test=1
+  (Optional) Movements Duration Graph:
+                   http://127.0.0.1:5656/airport_dubai/widget.html?id=aircraft_movements&test=1
+  (Optional) Event Log:
+                   http://127.0.0.1:5656/airport_dubai/widget.html?id=event_log&test=1
+
+Step-by-Step (What to Click & When):
+  1. Start with Airplane 001 / 002 visible on the screen.
+  2. Click "LAND AIRCRAFT" (or click "START AUTO" to run automatically).
+     -> Physical Model: Servo plane lands and parks at the terminal.
+     -> Screen: Status flips to PARKED and the active turnaround timer starts ticking (00:00:01, 00:00:02...).
+  3. Wait a few seconds while parked (show the ticking timer clearly).
+  4. Click "TAKE OFF".
+     -> Physical Model: Servo plane lifts off / departs.
+     -> Screen: Status switches to DEPARTED, turnaround timer stops, LAST CYCLE saves the duration, and EVENT LOG records Landing + Takeoff.
+  5. If using the Movements Graph, point to the plotted duration bar.
+
+------------------------------------------------------------------------
+VIDEO 2 — UNAUTHORIZED FLIGHT DETECTION
+------------------------------------------------------------------------
+Widget URL:
+  Main Widget:     http://127.0.0.1:5656/airport_dubai/widget.html?id=unauthorized_alert&test=1
+
+Step-by-Step (What to Click & When):
+  1. Start on the clean green state: "All Stands Authorized" / CLEAR badge.
+     -> Both chips show: AIRCRAFT 001 (VERIFIED) and AIRCRAFT 002 (VERIFIED).
+  2. Click "SIMULATE UNAUTHORIZED PLANE".
+     -> Physical Model: (In live mode, an aircraft moves without camera authorization.)
+     -> Screen: Hero banner turns RED with pulsing warning ring ("1 Unauthorized Movement" / LOCKED).
+        The offending aircraft chip glows ORANGE ("UNAUTH").
+        The red alert row appears showing the aircraft and terminal (e.g. AIRPLANE 002 · Terminal 4).
+  3. Pause 2–3 seconds so the viewer clearly sees the red breach alert and orange aircraft highlight.
+  4. Click "ACKNOWLEDGE" on the alert row.
+     -> Screen: Alert clears, banner flips back to green "All Stands Authorized" / CLEAR, and both aircraft chips return to VERIFIED.
+
+------------------------------------------------------------------------
+VIDEO 3 — FUEL LEVEL MONITORING (4 SEPARATE TANKS)
+------------------------------------------------------------------------
+Widget URLs (Live Tank Cards):
+  Tank 1:          http://127.0.0.1:5656/airport_dubai/widget.html?id=silo_1&test=1
+  Tank 2:          http://127.0.0.1:5656/airport_dubai/widget.html?id=silo_2&test=1
+  Tank 3:          http://127.0.0.1:5656/airport_dubai/widget.html?id=silo_3&test=1
+  Tank 4:          http://127.0.0.1:5656/airport_dubai/widget.html?id=silo_4&test=1
+
+Widget URLs (Per-Tank History Graphs):
+  Tank 1 History:  http://127.0.0.1:5656/airport_dubai/fuel-history/tank-1?test=1
+  Tank 2 History:  http://127.0.0.1:5656/airport_dubai/fuel-history/tank-2?test=1
+  Tank 3 History:  http://127.0.0.1:5656/airport_dubai/fuel-history/tank-3?test=1
+  Tank 4 History:  http://127.0.0.1:5656/airport_dubai/fuel-history/tank-4?test=1
+
+Step-by-Step (What to Click & When):
+  1. Show the 4 individual tank cards (fuel level in gallons, fuel type Biodiesel B20, Online status).
+  2. Trigger a takeoff / fuel drop (from AR HUD Digital Twin or Story 1).
+     -> Physical Model: External tank LED sections step down.
+     -> Screen: Tank readings drop section by section (1,000 -> 667 -> 333 -> 0 gal).
+        Low/Critical warning appears on the HUD when fuel drops low.
+  3. Trigger "Auto Refill" / "Refill Tanks" on the AR HUD Digital Twin tab.
+     -> Screen: Tanks refill back up to 1,000 gal each (4,000 gal total).
+  4. Switch to any Tank History Graph (tank-1 .. tank-4) and click the time tabs (1 Hour / 24 Hours / 7 Days / 30 Days / 1 Year) or Calendar icon to show historical tracking.
+
+------------------------------------------------------------------------
+VIDEO 4 — RUNWAY OBSTRUCTION DETECTION
+------------------------------------------------------------------------
+Widget URL:
+  Main Widget:     http://127.0.0.1:5656/airport_dubai/widget.html?id=runway_monitor&test=1
+
+Step-by-Step (What to Click & When):
+  1. Start on the green state: "RUNWAY CLEAR" / PERMITTED badge.
+     -> Animated RWY 07/25 radar sweep runs smoothly, edge lights glow green.
+  2. Click "MOVE CAR ONTO RUNWAY".
+     -> Physical Model: Servo car enters the camera's runway bounding box.
+     -> Screen: Banner turns RED ("RUNWAY OBSTRUCTED" / NO TAKEOFF), runway border & lights turn red, and the pulsing orange VEHICLE marker appears on RWY 07/25. Takeoffs are blocked.
+  3. Pause 2–3 seconds to show the blocked safety interlock.
+  4. Click "CLEAR RUNWAY".
+     -> Physical Model: Servo car leaves the runway.
+     -> Screen: VEHICLE marker disappears, banner flips back to green "RUNWAY CLEAR" / PERMITTED, and takeoffs are allowed again.
+
+========================================================================
+QUICK RECORDING TIPS
+========================================================================
+- Press F11 in Chrome for clean fullscreen video capture.
+- Press Ctrl+Shift+R before recording so the latest UI is loaded.
+- Never run "docker compose down -v" (keeps saved UI Editor settings intact).
+========================================================================
+

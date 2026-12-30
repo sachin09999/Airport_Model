@@ -71,11 +71,21 @@ export interface AircraftAutoState {
   next_seconds: number | null;
 }
 
+export interface SiloMeta {
+  fuel_type?: string;
+  temperature_c?: number | null;
+  battery_pct?: number | null;
+  online?: boolean;
+}
+
 export interface DeviceReading {
   car_position?: 'on_runway' | 'off_runway';
+  car_2_position?: 'on_runway' | 'off_runway';
+  person_position?: 'on_runway' | 'off_runway';
   aircraft_position?: 'parked' | 'departed';
   aircraft_positions?: Record<string, 'parked' | 'departed'>;
   silo_litres?: number[];
+  silo_meta?: SiloMeta[];
   boot_id?: string;
   seq?: number;
   uptime_ms?: number;
@@ -150,7 +160,7 @@ export const FUEL_PHASES: Record<string, string> = {
   hold_empty: 'Tanks empty · refill cycle starts shortly',
   hold_full: 'Tanks full · drain cycle starts shortly',
   awaiting_takeoff: 'Waiting for departure confirmation',
-  deducting: 'Applying the 159 gal departure charge',
+  deducting: 'Applying the 667 gal departure charge',
   offline: 'Paused · waiting for live ESP32 telemetry',
   review: 'Fuel operation needs review',
   error: 'Fuel operation paused',
@@ -174,6 +184,8 @@ export const MONITORS: Record<string, string> = {
 export const CONTROLS: Record<string, string> = {
   aircraft: 'Aircraft takeoff and landing',
   car: 'Vehicle movement',
+  car_2: 'Car 2 movement',
+  person: 'Person movement',
   silo_1: 'Silo 1 fuel control',
   silo_2: 'Silo 2 fuel control',
   silo_3: 'Silo 3 fuel control',
@@ -190,14 +202,28 @@ export const WIDGETS: Record<string, string> = {
   airplane_001: 'Airplane 1',
   airplane_002: 'Airplane 2',
   car: 'Runway car',
+  car_2: 'Car 2',
+  person: 'Person',
   turnaround_time: 'Aircraft turnaround',
   fuel_graph: 'Fuel remaining history',
+  fuel_graph_1: 'Tank 1 · Fuel History',
+  fuel_graph_2: 'Tank 2 · Fuel History',
+  fuel_graph_3: 'Tank 3 · Fuel History',
+  fuel_graph_4: 'Tank 4 · Fuel History',
+  aircraft_movements: 'Aircraft Movements',
+  event_log: 'Event Log',
+  unauthorized_alert: 'Unauthorized Flight Detection',
+  runway_monitor: 'Runway Obstruction Detection',
 };
 
-export const LITRES_TO_GALLONS = 0.2641720524;
+export const TANK_CAPACITY_GAL = 1000;
+export const DEFAULT_FUEL_TYPE = 'Biodiesel B20 (20%)';
+export const DEFAULT_TANK_TEMP_C = 10;
+export const DEFAULT_TANK_BATTERY_PCT = 50;
 
 export function toGallons(litres: number): number {
-  return Math.round(litres * LITRES_TO_GALLONS);
+  // Scales 0..900 L hardware range cleanly to 0..1000 gal tank capacity
+  return Math.round((litres / 900) * TANK_CAPACITY_GAL);
 }
 
 export function formatGal(litres: number): string {

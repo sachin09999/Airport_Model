@@ -1,4 +1,5 @@
 export interface UiConfig {
+  accentColor: string;
   s1Width: number;
   s1Height: number;
   s1bWidth: number;
@@ -21,6 +22,7 @@ export interface UiConfig {
 }
 
 export const DEFAULT_UI_CONFIG: UiConfig = {
+  accentColor: '#4ade80',
   s1Width: 660,
   s1Height: 360,
   s1bWidth: 580,
@@ -30,7 +32,7 @@ export const DEFAULT_UI_CONFIG: UiConfig = {
   fuelGraphWidth: 540,
   fuelGraphHeight: 420,
   widgetWidth: 480,
-  widgetHeight: 190,
+  widgetHeight: 250,
   cardPadding: 18,
   borderRadius: 16,
   titleSize: 20,
@@ -42,9 +44,39 @@ export const DEFAULT_UI_CONFIG: UiConfig = {
   blurStrength: 14,
 };
 
+function sanitizeHex(val: unknown, fallback: string): string {
+  if (typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim())) return val.trim().toLowerCase();
+  return fallback;
+}
+
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
 export function applyUiConfig(cfg: UiConfig) {
   if (typeof document === 'undefined') return;
   const r = document.documentElement.style;
+  const accent = sanitizeHex(cfg.accentColor, DEFAULT_UI_CONFIG.accentColor);
+  const [cr, cg, cb] = hexToRgbTuple(accent);
+  const rgb = `${cr}, ${cg}, ${cb}`;
+  const luminance = (0.299 * cr + 0.587 * cg + 0.114 * cb) / 255;
+  const accentInk = luminance > 0.55 ? '#07120b' : '#ffffff';
+
+  // Global accent tokens (updates Editor, Dashboard, Widgets, Fuel Graph, Calendar)
+  r.setProperty('--ui-accent', accent);
+  r.setProperty('--ui-accent-rgb', rgb);
+  r.setProperty('--ui-accent-ink', accentInk);
+  r.setProperty('--hud-yellow', accent);
+  r.setProperty('--hud-green', accent);
+  r.setProperty('--border-yellow', `rgba(${rgb}, 0.42)`);
+  r.setProperty('--border-orange', `rgba(${rgb}, 0.34)`);
+  r.setProperty('--bg-glow', `radial-gradient(ellipse 80% 55% at 75% 0%, rgba(${rgb}, 0.11), transparent 62%), radial-gradient(ellipse 55% 45% at 12% 100%, rgba(${rgb}, 0.06), transparent 60%)`);
+
   r.setProperty('--ui-s1-width', `${cfg.s1Width}px`);
   r.setProperty('--ui-s1-height', `${cfg.s1Height}px`);
   r.setProperty('--ui-s1b-width', `${cfg.s1bWidth}px`);
@@ -73,6 +105,7 @@ export function sanitizeUiConfig(raw: Partial<UiConfig>): UiConfig {
     return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
   };
   return {
+    accentColor: sanitizeHex(raw.accentColor, DEFAULT_UI_CONFIG.accentColor),
     s1Width: clamp(raw.s1Width, DEFAULT_UI_CONFIG.s1Width, 360, 1200),
     s1Height: clamp(raw.s1Height, DEFAULT_UI_CONFIG.s1Height, 220, 750),
     s1bWidth: clamp(raw.s1bWidth, DEFAULT_UI_CONFIG.s1bWidth, 340, 1100),

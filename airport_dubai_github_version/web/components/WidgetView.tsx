@@ -8,11 +8,13 @@ import {
   AIRCRAFT_NAMES,
   AirportState,
   CONTROLS,
+  DEFAULT_FUEL_TYPE,
   HistoryEvent,
   LEVELS,
   LITRES_PER_LEVEL,
   LOW_FUEL_LIMIT,
   MONITORS,
+  TANK_CAPACITY_GAL,
   WIDGETS,
   apiCall,
   flightFor,
@@ -26,11 +28,17 @@ import {
 const ORANGE_WIDGETS = new Set([
   'turnaround_time',
   'fuel_graph',
+  'fuel_graph_1',
+  'fuel_graph_2',
+  'fuel_graph_3',
+  'fuel_graph_4',
   'runway_obstruction',
   'fuel_alert',
   'fuel_consumption',
   'car_position',
   'car',
+  'car_2',
+  'person',
 ]);
 
 export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; forcedId?: string }) {
@@ -44,8 +52,9 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const isLight = params.get('theme') === 'light';
   const isTransparent = params.get('transparent') === 'true';
   const isCompact = params.get('compact') === 'true';
+  const isFull = params.get('full') === '1';
   const testQuery = params.get('test') === '1' ? '?test=1' : '';
-  const histQuery = params.get('test') === '1' ? '?limit=200&test=1' : '?limit=200';
+  const histQuery = params.get('test') === '1' ? '?limit=2000&test=1' : '?limit=2000';
 
   const [state, setState] = useState<AirportState | null>(null);
   const [history, setHistory] = useState<HistoryEvent[]>([]);
@@ -57,7 +66,27 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [ackBusy, setAckBusy] = useState<Record<number, boolean>>({});
   const [graphTab, setGraphTab] = useState<1 | 2 | 3 | 4>(1); // 1..4 = Tank 1..4
   const [hoveredPt, setHoveredPt] = useState<number | null>(null);
+  const [fgLoading, setFgLoading] = useState(false);
+  const fgLoadTimerRef = React.useRef<number | null>(null);
+  const fgPlotRef = React.useRef<HTMLDivElement | null>(null);
+  const [fgSize, setFgSize] = useState<{ w: number; h: number }>({ w: 560, h: 250 });
+
+  useEffect(() => {
+    const el = fgPlotRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => {
+      const r = el.getBoundingClientRect();
+      if (r.width > 40 && r.height > 40) {
+        setFgSize({ w: Math.round(r.width), h: Math.round(r.height) });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [id]);
   const [fgDate, setFgDate] = useState(''); // YYYY-MM-DD or '' for all
+  const [fgRange, setFgRange] = useState<'1h' | '24h' | '7d' | '30d' | '1y'>('24h');
   const [fgCalOpen, setFgCalOpen] = useState(false);
   const [fgCalMonth, setFgCalMonth] = useState(() => {
     const d = new Date();
@@ -66,6 +95,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [fgZoom, setFgZoom] = useState(1); // 1x..6x
   const [fgPan, setFgPan] = useState(0); // normalized 0..1 offset inside zoomed span
   const [fgDrag, setFgDrag] = useState<{ startX: number; startPan: number; width: number } | null>(null);
+  const [logFilter, setLogFilter] = useState<'all' | 'flight' | 'fuel'>('all');
+  const [widgetBusy, setWidgetBusy] = useState(false);
 
   const shellClass = [
     'w-shell',
@@ -73,6 +104,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     inline ? 'inline' : '',
     isTransparent ? 'transparent' : '',
     isCompact ? 'compact' : '',
+    isFull ? 'is-full' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -95,7 +127,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       const start = Date.now();
       try {
         const needHist =
-          ['fuel_consumption', 'turnaround_time', 'fuel_graph'].includes(id) &&
+          ['fuel_consumption', 'turnaround_time', 'fuel_graph', 'aircraft_movements', 'event_log'].includes(id) &&
           Date.now() - lastHistoryAt >= 2000;
         const [nextState, nextHist] = await Promise.all([
           apiCall<AirportState>(`/state${testQuery}`),
@@ -133,7 +165,11 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
         ? `tank_${body.silo}`
         : body.action === 'set_car_position'
           ? 'car'
-          : String(body.aircraft_id);
+          : body.action === 'set_car_2_position'
+            ? 'car_2'
+            : body.action === 'set_person_position'
+              ? 'person'
+              : String(body.aircraft_id);
     if (pending) return;
     const cid = uid();
     setPending({ resource, target });
@@ -181,7 +217,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const isStatusPlane = id === 'airplane_001' || id === 'airplane_002';
   const isPlane = id === 'aircraft' || isStatusPlane;
   const isTankMonitor = mode === 'monitor' && (/^silo_[1-4]$/.test(id) || id === 'all_tanks');
-  const hasControls = !isTankMonitor && !isStatusPlane && (id.startsWith('silo_') || id === 'all_tanks' || isPlane || id === 'car');
+  const hasControls = !isTankMonitor && !isStatusPlane && (id.startsWith('silo_') || id === 'all_tanks' || isPlane || id === 'car' || id === 'car_2' || id === 'person');
   const isOrange = ORANGE_WIDGETS.has(id);
 
   const identity = id === 'aircraft' && !isStatusPlane ? ` · ${AIRCRAFT_NAMES[aircraft]}` : '';
@@ -191,9 +227,12 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     const level = litres == null ? null : litres / LITRES_PER_LEVEL;
     const pct = litres == null ? 0 : Math.round((litres / 900) * 100);
     const badgeCls = litres == null ? '' : litres <= 300 ? 'is-danger' : litres >= 900 ? 'is-good' : 'is-warn';
+    const meta = device?.silo_meta?.[index];
+    const fuelType = meta?.fuel_type || DEFAULT_FUEL_TYPE;
+    const isTankOnline = meta?.online ?? online;
     return (
       <>
-        <div className="sub-tile tank-reading">
+        <div className="sub-tile tank-unified">
           <div className="tank-main">
             <div className="tank-indicator" aria-hidden="true">
               {[1, 2, 3].map((k) => (
@@ -207,33 +246,28 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               </span>
             </div>
           </div>
-        </div>
 
-        <div className="led-track" aria-label={`Tank ${index + 1} ${pct}%`}>
-          <div className={`led-fill${litres != null && litres <= 300 ? ' is-low' : ''}`} style={{ width: `${pct}%` }} />
-          <div className="led-ticks" />
-        </div>
+          <div className="tank-meta-divider" />
 
-        {hasControls && (
-          <div className="controls controls-fuel">
-            {[0, 1, 2, 3].map((k) => {
-              const targetLitres = k * LITRES_PER_LEVEL;
-              const isActive = litres === targetLitres;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  className={`action-button${k === 0 ? ' btn-stop' : ''}${isActive ? ' active' : ''}`}
-                  disabled={!online || !!pending || !!state?.fuel_demo?.manual_locked}
-                  onClick={() => sendCommand({ action: 'set_fuel', silo: index + 1, litres: targetLitres }, targetLitres)}
-                >
-                  {toGallons(targetLitres)}
-                  <span className="btn-unit">gal</span>
-                </button>
-              );
-            })}
+          <div className="tank-meta-list">
+            <div className="tank-meta-row">
+              <span className="tank-meta-key">
+                <Icon name="droplet" />
+                <span>Fuel type</span>
+              </span>
+              <span className="tank-meta-val">{fuelType}</span>
+            </div>
+            <div className="tank-meta-row">
+              <span className="tank-meta-key">
+                <Icon name="wifi" />
+                <span>Connection</span>
+              </span>
+              <span className={`conn-pill${isTankOnline ? ' is-online' : ' is-offline'}`}>
+                {isTankOnline ? 'Online' : 'Offline'}
+              </span>
+            </div>
           </div>
-        )}
+        </div>
       </>
     );
   };
@@ -373,11 +407,12 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     );
   };
 
-  const renderFuelGraph = () => {
-    const maxGal = toGallons(900); // 238 gal max per tank
-    const yTicks = [0, toGallons(300), toGallons(600), maxGal]; // 0, 79, 159, 238
-    const threshGal = toGallons(300); // 79 gal low-fuel threshold
-    const currentLitres = device?.silo_litres?.[graphTab - 1] ?? null;
+  const renderFuelGraph = (fixedTank?: 1 | 2 | 3 | 4) => {
+    const activeTank: 1 | 2 | 3 | 4 = fixedTank || graphTab;
+    const maxGal = TANK_CAPACITY_GAL; // 1,000 gal max per tank
+    const yTicks = [0, 250, 500, 750, 1000];
+    const threshGal = toGallons(300); // ~333 gal low-fuel threshold
+    const currentLitres = device?.silo_litres?.[activeTank - 1] ?? null;
     const currentGal = currentLitres != null ? toGallons(currentLitres) : null;
 
     const toDateKey = (ms: number) => {
@@ -386,7 +421,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     };
 
     const allChanges = history
-      .filter((r) => r.category === 'fuel' && r.silo === graphTab && Number.isFinite(r.after_litres))
+      .filter((r) => r.category === 'fuel' && r.silo === activeTank && Number.isFinite(r.after_litres))
       .slice()
       .reverse()
       .map((r) => ({ time: Date.parse(r.timestamp), val: toGallons(r.after_litres ?? 0) }))
@@ -414,14 +449,35 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       setFgCalOpen(false);
     };
 
-    const changes = fgDate ? allChanges.filter((c) => toDateKey(c.time) === fgDate) : allChanges;
+    const RANGE_MS: Record<'1h' | '24h' | '7d' | '30d' | '1y', number> = {
+      '1h': 60 * 60 * 1000,
+      '24h': 24 * 60 * 60 * 1000,
+      '7d': 7 * 24 * 60 * 60 * 1000,
+      '30d': 30 * 24 * 60 * 60 * 1000,
+      '1y': 365 * 24 * 60 * 60 * 1000,
+    };
+    const RANGE_TABS: Array<{ key: '1h' | '24h' | '7d' | '30d' | '1y'; label: string }> = [
+      { key: '1h', label: '1 Hour' },
+      { key: '24h', label: '24 Hours' },
+      { key: '7d', label: '7 Days' },
+      { key: '30d', label: '30 Days' },
+      { key: '1y', label: '1 Year' },
+    ];
+    const cutoffMs = nowMs - RANGE_MS[fgRange];
+    const rangeStart = fgDate ? new Date(`${fgDate}T00:00:00`).getTime() : cutoffMs;
+    const rangeEnd = fgDate ? new Date(`${fgDate}T23:59:59`).getTime() : nowMs;
+    const rangeSpan = Math.max(1, rangeEnd - rangeStart);
 
-    const w = 460;
-    const h = 260;
-    const padL = 62;
-    const padR = 24;
-    const padT = 28;
-    const padB = 48;
+    const changes = fgDate
+      ? allChanges.filter((c) => toDateKey(c.time) === fgDate)
+      : allChanges.filter((c) => c.time >= cutoffMs);
+
+    const w = fgSize.w;
+    const h = fgSize.h;
+    const padL = 74;
+    const padR = 14;
+    const padT = 26;
+    const padB = 46;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
     const y = (val: number) => padT + (plotH * (maxGal - Math.max(0, Math.min(maxGal, val)))) / maxGal;
@@ -437,14 +493,21 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     const points = hasNoDateMatches
       ? []
       : changes.length > 0
-        ? changes.map((c, i) => {
-            const norm = changes.length === 1 ? 0.5 : i / (changes.length - 1);
+        ? changes.map((c) => {
+            const norm = Math.min(1, Math.max(0, (c.time - rangeStart) / rangeSpan));
             return { x: mapX(norm), y: y(c.val), time: c.time, val: c.val };
           })
         : [
-            { x: mapX(0), y: y(currentGal ?? 0), time: nowMs, val: currentGal ?? 0 },
-            { x: mapX(1), y: y(currentGal ?? 0), time: nowMs, val: currentGal ?? 0 },
+            { x: mapX(0), y: y(currentGal ?? 0), time: rangeStart, val: currentGal ?? 0 },
+            { x: mapX(1), y: y(currentGal ?? 0), time: rangeEnd, val: currentGal ?? 0 },
           ];
+
+    // 5 evenly spaced time ticks matching the active range
+    const timeTicks = [0, 0.25, 0.5, 0.75, 1].map((norm) => ({
+      norm,
+      x: mapX(norm),
+      time: rangeStart + norm * rangeSpan,
+    }));
 
     const lineD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
     const areaD =
@@ -457,6 +520,12 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
 
     const fmtDateShort = (ms: number) =>
       new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+
+    const fmtAxisTick = (ms: number) => {
+      if (fgDate || fgRange === '1h' || fgRange === '24h') return fmtTime(ms);
+      if (fgRange === '1y') return new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
+      return new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    };
 
     const activePt = hoveredPt != null && points[hoveredPt] ? points[hoveredPt] : null;
 
@@ -475,139 +544,63 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
 
     return (
       <div className="sub-tile fuel-graph">
-        <div className="fg-tabs" role="tablist" aria-label="Select fuel tank graph">
-          {([1, 2, 3, 4] as const).map((tab) => (
+        {!fixedTank && (
+          <div className="fg-tabs" role="tablist" aria-label="Select fuel tank graph">
+            {([1, 2, 3, 4] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                role="tab"
+                aria-selected={graphTab === tab}
+                className={`fg-tab${graphTab === tab ? ' is-active' : ''}`}
+                onClick={() => {
+                  if (tab === graphTab) return;
+                  setGraphTab(tab);
+                  setHoveredPt(null);
+                  setFgZoom(1);
+                  setFgPan(0);
+                  setFgLoading(true);
+                  if (fgLoadTimerRef.current) window.clearTimeout(fgLoadTimerRef.current);
+                  fgLoadTimerRef.current = window.setTimeout(() => {
+                    setFgLoading(false);
+                  }, 320);
+                }}
+              >
+                {`Tank ${tab}`}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="fg-range-tabs" role="tablist" aria-label="Time range">
+          {RANGE_TABS.map((rt) => (
             <button
-              key={tab}
+              key={rt.key}
               type="button"
               role="tab"
-              aria-selected={graphTab === tab}
-              className={`fg-tab${graphTab === tab ? ' is-active' : ''}`}
+              aria-selected={!fgDate && fgRange === rt.key}
+              className={`fg-range-tab${!fgDate && fgRange === rt.key ? ' is-active' : ''}`}
               onClick={() => {
-                setGraphTab(tab);
+                if (!fgDate && fgRange === rt.key) return;
+                setFgDate('');
+                setFgRange(rt.key);
                 setHoveredPt(null);
                 setFgZoom(1);
                 setFgPan(0);
+                setFgLoading(true);
+                if (fgLoadTimerRef.current) window.clearTimeout(fgLoadTimerRef.current);
+                fgLoadTimerRef.current = window.setTimeout(() => setFgLoading(false), 320);
               }}
             >
-              {`Tank ${tab}`}
+              {rt.label}
             </button>
           ))}
         </div>
 
-        <div className="fg-toolbar">
-          <div className="fg-date-right">
-            {fgDate && (
-              <button
-                type="button"
-                className="fg-date-chip"
-                onClick={() => selectDate('')}
-                title="Clear date filter"
-              >
-                {`${new Date(`${fgDate}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ×`}
-              </button>
-            )}
-            <div className="fg-cal-anchor">
-              <button
-                type="button"
-                className={`fg-cal-btn${fgDate || fgCalOpen ? ' is-active' : ''}`}
-                onClick={() => setFgCalOpen((v) => !v)}
-                aria-expanded={fgCalOpen}
-                aria-label="Choose date"
-                title={fgDate ? `Date: ${fgDate}` : 'Choose date'}
-              >
-                <svg viewBox="0 0 24 24" className="fg-cal-icon" aria-hidden="true">
-                  <rect x="3" y="4" width="18" height="17" rx="3" />
-                  <line x1="8" y1="2.5" x2="8" y2="6" />
-                  <line x1="16" y1="2.5" x2="16" y2="6" />
-                  <line x1="3" y1="9.5" x2="21" y2="9.5" />
-                  <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
-                  <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
-                  <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
-                </svg>
-              </button>
-
-              {fgCalOpen && (
-                <>
-                  <div className="fg-cal-backdrop" onClick={() => setFgCalOpen(false)} />
-                  <div className="fg-cal-popover" role="dialog" aria-label="Calendar">
-                    <div className="fg-cal-head">
-                      <span className="fg-cal-month">{calMonthLabel}</span>
-                      <div className="fg-cal-nav">
-                        <button
-                          type="button"
-                          className="fg-cal-nav-btn"
-                          onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx - 1, 1))}
-                          aria-label="Previous month"
-                        >
-                          ‹
-                        </button>
-                        <button
-                          type="button"
-                          className="fg-cal-nav-btn"
-                          onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx + 1, 1))}
-                          aria-label="Next month"
-                        >
-                          ›
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="fg-cal-weekdays">
-                      {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
-                        <span key={wd}>{wd}</span>
-                      ))}
-                    </div>
-
-                    <div className="fg-cal-grid">
-                      {calCells.map((cell, idx) =>
-                        cell ? (
-                          <button
-                            key={cell.key}
-                            type="button"
-                            className={[
-                              'fg-cal-day',
-                              cell.key === fgDate ? 'is-selected' : '',
-                              cell.key === todayKey ? 'is-today' : '',
-                              hasDataDates.has(cell.key) ? 'has-data' : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' ')}
-                            onClick={() => selectDate(cell.key)}
-                          >
-                            {cell.day}
-                          </button>
-                        ) : (
-                          <span key={`empty-${idx}`} className="fg-cal-empty" />
-                        )
-                      )}
-                    </div>
-
-                    <div className="fg-cal-foot">
-                      <button type="button" className="fg-cal-foot-btn" onClick={() => selectDate('')}>
-                        Clear
-                      </button>
-                      <button
-                        type="button"
-                        className="fg-cal-foot-btn is-accent"
-                        onClick={() => {
-                          const now = new Date(nowMs);
-                          setFgCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
-                          selectDate(todayKey);
-                        }}
-                      >
-                        Today
-                      </button>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div
-          className={`fg-plot${zoom > 1 ? (fgDrag ? ' is-dragging' : ' is-pannable') : ''}`}
+        <div className="fg-row">
+          <div
+            ref={fgPlotRef}
+            className={`fg-plot${zoom > 1 ? (fgDrag ? ' is-dragging' : ' is-pannable') : ''}`}
           onDoubleClick={handleResetView}
           onMouseLeave={() => {
             setHoveredPt(null);
@@ -631,7 +624,14 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           }}
           onMouseUp={() => setFgDrag(null)}
         >
-          {activePt && !fgDrag && (
+          {fgLoading && (
+            <div className="fg-loader" role="status" aria-live="polite">
+              <span className="fg-spinner" />
+              <span className="fg-loader-text">{`Tank ${activeTank}`}</span>
+            </div>
+          )}
+
+          {activePt && !fgDrag && !fgLoading && (
             <div
               className="fg-tooltip"
               style={{
@@ -640,11 +640,17 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               }}
             >
               <span className="fg-tt-val">{`${activePt.val} gal`}</span>
-              <span className="fg-tt-meta">{`Tank ${graphTab} · ${fmtDateShort(activePt.time)} ${fmtTime(activePt.time)}`}</span>
+              <span className="fg-tt-meta">{`Tank ${activeTank} · ${fmtDateShort(activePt.time)} ${fmtTime(activePt.time)}`}</span>
             </div>
           )}
 
-          <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Tank ${graphTab} fuel history in gallons`}>
+          <svg
+            key={activeTank}
+            className={`fg-svg${fgLoading ? ' is-loading' : ' is-ready'}`}
+            viewBox={`0 0 ${w} ${h}`}
+            role="img"
+            aria-label={`Tank ${activeTank} fuel history in gallons`}
+          >
             <defs>
               <linearGradient id="fuelAreaGrad" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopOpacity="0.30" />
@@ -657,7 +663,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             {yTicks.map((v) => (
               <g key={v}>
                 <line className="grid" x1={padL} y1={y(v)} x2={w - padR} y2={y(v)} />
-                <text x={padL - 10} y={y(v) + 5} textAnchor="end" style={{ fontSize: 13.5 }}>
+                <text x={padL - 10} y={y(v) + 5} textAnchor="end" style={{ fontSize: 14.5 }}>
                   {v}
                 </text>
               </g>
@@ -667,7 +673,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               y={padT + plotH / 2}
               textAnchor="middle"
               transform={`rotate(-90 16 ${padT + plotH / 2})`}
-              style={{ fill: '#4ade80', fontWeight: 700, fontSize: 12.5, letterSpacing: '1px' }}
+              style={{ fill: 'var(--ui-accent, #4ade80)', fontWeight: 700, fontSize: 13.5, letterSpacing: '1px' }}
             >
               FUEL (GAL)
             </text>
@@ -714,9 +720,9 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                       {!isHov && (
                         <text
                           x={labelX}
-                          y={Math.max(14, p.y - 12)}
+                          y={Math.max(15, p.y - 11)}
                           textAnchor={anchor}
-                          style={{ fill: '#f8fafc', fontWeight: 700, fontSize: 12.5 }}
+                          style={{ fill: '#f8fafc', fontWeight: 700, fontSize: 13.5 }}
                         >
                           {`${p.val} gal`}
                         </text>
@@ -728,29 +734,26 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             )}
 
             {!hasNoDateMatches &&
-              points.map((p, i) => {
-                if (p.x < padL - 6 || p.x > w - padR + 6) return null;
-                const isFirst = i === 0;
-                const isLast = i === points.length - 1;
-                if (!(changes.length <= 5 || isFirst || isLast || i % Math.ceil(points.length / 4) === 0)) return null;
-                const anchor = points.length === 1 ? 'middle' : isFirst ? 'start' : isLast ? 'end' : 'middle';
-                const labelX = points.length === 1 ? p.x : isFirst ? p.x + 6 : isLast ? p.x - 6 : p.x;
+              timeTicks.map((tk, i) => {
+                if (tk.x < padL - 8 || tk.x > w - padR + 8) return null;
+                const anchor = i === 0 ? 'start' : i === timeTicks.length - 1 ? 'end' : 'middle';
                 return (
-                  <text key={`t-${i}`} x={labelX} y={h - 26} textAnchor={anchor} style={{ fontSize: 12.5 }}>
-                    {fmtTime(p.time)}
+                  <text key={`tk-${i}`} x={tk.x} y={h - 24} textAnchor={anchor} style={{ fontSize: 13 }}>
+                    {fmtAxisTick(tk.time)}
                   </text>
                 );
               })}
 
             <text
               x={padL + plotW / 2}
-              y={h - 6}
+              y={h - 5}
               textAnchor="middle"
-              style={{ fill: '#4ade80', fontWeight: 700, fontSize: 12.5, letterSpacing: '1px' }}
+              style={{ fill: 'var(--ui-accent, #4ade80)', fontWeight: 700, fontSize: 13.5, letterSpacing: '1px' }}
             >
               TIME
             </text>
           </svg>
+        </div>
         </div>
       </div>
     );
@@ -768,6 +771,9 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             const level = litres == null ? null : litres / LITRES_PER_LEVEL;
             const pct = litres == null ? 0 : Math.round((litres / 900) * 100);
             const cls = litres == null ? '' : litres <= 300 ? 'is-danger' : litres >= 900 ? 'is-good' : 'is-warn';
+            const meta = device?.silo_meta?.[i];
+            const fuelType = meta?.fuel_type || DEFAULT_FUEL_TYPE;
+            const isTankOnline = meta?.online ?? online;
             return (
               <div className="sub-tile all-tank-cell" key={i}>
                 <div className="all-tank-top">
@@ -788,24 +794,15 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                   <div className={`led-fill${litres != null && litres <= 300 ? ' is-low' : ''}`} style={{ width: `${pct}%` }} />
                   <div className="led-ticks" />
                 </div>
-                {hasControls && (
-                  <div className="controls controls-fuel all-tank-btns">
-                    {[0, 1, 2, 3].map((k) => {
-                      const target = k * LITRES_PER_LEVEL;
-                      return (
-                        <button
-                          key={k}
-                          type="button"
-                          className={`action-button all-tank-btn${k === 0 ? ' btn-stop' : ''}${litres === target ? ' active' : ''}`}
-                          disabled={!online || !!pending || !!state?.fuel_demo?.manual_locked}
-                          onClick={() => sendCommand({ action: 'set_fuel', silo: i + 1, litres: target }, target)}
-                        >
-                          {toGallons(target)}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="all-tank-meta">
+                  <span className="all-tank-meta-item" title="Fuel type">
+                    <Icon name="droplet" />
+                    <span>{fuelType}</span>
+                  </span>
+                  <span className={`conn-pill${isTankOnline ? ' is-online' : ' is-offline'}`} style={{ fontSize: 10.5, padding: '1px 7px' }}>
+                    {isTankOnline ? 'Online' : 'Offline'}
+                  </span>
+                </div>
               </div>
             );
           })}
@@ -833,6 +830,41 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     if (isPlane) return renderPlane();
     if (id === 'turnaround_time') return renderTurnaround();
     if (id === 'fuel_graph') return renderFuelGraph();
+    if (/^fuel_graph_[1-4]$/.test(id)) return renderFuelGraph(Number(id.slice(-1)) as 1 | 2 | 3 | 4);
+    if (id === 'car_2' || id === 'person') {
+      const pos = device?.[`${id}_position`];
+      const onRunway = pos === 'on_runway' ? true : pos === 'off_runway' ? false : null;
+      const target = onRunway === true ? 'off_runway' : onRunway === false ? 'on_runway' : null;
+      const action = `set_${id}_position`;
+      const isBusy = !!pending || (state?.active_operations || []).some((op) => op.resource === id);
+      return (
+        <>
+          <div className="sub-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div>
+              <div className="sub">{id === 'car_2' ? 'AUXILIARY VEHICLE · NO RUNWAY RULE' : 'RUNWAY PERSON · NO RUNWAY RULE'}</div>
+              <div className="value">{onRunway == null ? 'UNKNOWN' : onRunway ? 'ON RUNWAY' : 'OFF RUNWAY'}</div>
+            </div>
+            <span className={`hud-badge ${onRunway == null ? '' : onRunway ? 'is-danger' : 'is-good'}`}>
+              {onRunway == null ? 'N/A' : onRunway ? 'ON' : 'OFF'}
+            </span>
+          </div>
+          {hasControls && (
+            <div className="controls">
+              <button
+                type="button"
+                className={`action-button${target === 'on_runway' ? '' : ' btn-stop'}`}
+                style={{ width: '100%' }}
+                disabled={!online || isBusy || !target}
+                onClick={() => target && sendCommand({ action, position: target }, target)}
+              >
+                <Icon name={target === 'off_runway' ? 'car_off' : 'car_on'} />
+                {target === 'off_runway' ? 'Move off runway' : 'Move onto runway'}
+              </button>
+            </div>
+          )}
+        </>
+      );
+    }
     if (id === 'car' || id === 'car_position') {
       const carOn = device?.car_position == null ? null : device.car_position === 'on_runway';
       return (
@@ -938,7 +970,463 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     if (id === 'refuel') {
       return <div className="sub-tile sub">Aircraft refuelling is controlled from the main HUD Fuel Simulation panel.</div>;
     }
+
+    if (id === 'aircraft_movements') {
+      const formatDur = (ms: number) => {
+        const s = Math.max(0, Math.floor(ms / 1000));
+        return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
+      };
+      const completed = history
+        .filter((e) => e.category === 'flight' && e.type === 'takeoff' && (e.turnaround_ms ?? 0) > 0)
+        .slice(0, 6)
+        .reverse()
+        .map((e, idx) => ({
+          key: `c-${e.id}-${idx}`,
+          label: (e.aircraft_id || '001').replace('airplane_', ''),
+          ms: e.turnaround_ms as number,
+          live: false,
+        }));
+      const activeBars = (['airplane_001', 'airplane_002'] as const)
+        .map((acId) => {
+          const fl = flightFor(state, acId);
+          const pos = mapPosition(state, acId);
+          const landedMs = fl?.landed ? Date.parse(fl.landed) : NaN;
+          const ms = pos === 'parked' && Number.isFinite(landedMs) ? Math.max(0, nowMs + serverOffset - landedMs) : 0;
+          return ms > 0
+            ? { key: `live-${acId}`, label: acId.replace('airplane_', ''), ms, live: true }
+            : null;
+        })
+        .filter(Boolean) as Array<{ key: string; label: string; ms: number; live: boolean }>;
+      const bars = [...completed, ...activeBars].slice(-7);
+      const maxMs = Math.max(60_000, ...bars.map((b) => b.ms));
+      return (
+        <div className="sw-wrap">
+          {bars.length === 0 ? (
+            <div className="sw-empty">No turnaround durations logged yet — land &amp; take off an aircraft.</div>
+          ) : (
+            <div className="sw-bars">
+              {bars.map((b) => {
+                const pct = Math.max(10, Math.round((b.ms / maxMs) * 100));
+                return (
+                  <div className="sw-bar-col" key={b.key}>
+                    <span className="sw-bar-val">{formatDur(b.ms)}</span>
+                    <div className="sw-bar-track">
+                      <div className={`sw-bar-fill${b.live ? ' is-live' : ''}`} style={{ height: `${pct}%` }} />
+                    </div>
+                    <span className="sw-bar-lbl">{`#${b.label}${b.live ? '*' : ''}`}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (id === 'event_log') {
+      const filtered = history.filter((e) => (logFilter === 'all' ? true : e.category === logFilter)).slice(0, 20);
+      return (
+        <div className="sw-wrap">
+          <div className="sw-tabs">
+            {(['all', 'flight', 'fuel'] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                className={`sw-tab${logFilter === tab ? ' is-active' : ''}`}
+                onClick={() => setLogFilter(tab)}
+              >
+                {tab === 'all' ? 'All' : tab === 'flight' ? 'Flights' : 'Fuel'}
+              </button>
+            ))}
+          </div>
+          <div className="sw-log-list">
+            {filtered.length === 0 ? (
+              <div className="sw-empty">No events recorded yet.</div>
+            ) : (
+              filtered.map((ev, idx) => (
+                <div className="sw-log-row" key={`${ev.timestamp}-${idx}`}>
+                  <span className="sw-log-left">
+                    <span className={`sw-tag${ev.category === 'fuel' ? ' is-fuel' : ev.type === 'takeoff' ? ' is-warn' : ''}`}>
+                      {ev.category === 'fuel' ? 'Fuel' : ev.type}
+                    </span>
+                    <span className="sw-log-text">
+                      {ev.category === 'fuel'
+                        ? `T${ev.silo} · ${ev.type} · ${formatGal(ev.after_litres ?? 0)}`
+                        : `${ev.aircraft_name || 'Aircraft'} · ${ev.type}`}
+                    </span>
+                  </span>
+                  <span className="sw-log-time">
+                    {new Date(ev.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (id === 'unauthorized_alert') {
+      const unack = (state?.terminal_monitor?.alerts || []).filter((a) => !a.acknowledged);
+      const alertCount = unack.length;
+      const p1Alert = unack.some((a) => a.aircraft === 'airplane_001');
+      const p2Alert = unack.some((a) => a.aircraft === 'airplane_002');
+      return (
+        <div className="sw-wrap">
+          <div className={`sw-exec-hero${alertCount > 0 ? ' is-alert' : ' is-safe'}`}>
+            <div className="sw-exec-hero-left">
+              <svg className={`sw-exec-icon${alertCount > 0 ? ' is-alert' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
+                <circle className="sw-spin" cx="32" cy="32" r="27" fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" strokeDasharray="6 6" />
+                {alertCount > 0 ? (
+                  <>
+                    <path d="M32 14 L50 46 H14 Z" fill="rgba(239,68,68,0.2)" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+                    <path d="M32 25 V35" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+                    <circle cx="32" cy="41" r="2.2" fill="currentColor" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M32 13 L48 19 V32 C48 42 40 49 32 52 C24 49 16 42 16 32 V19 Z" fill="rgba(var(--ui-accent-rgb, 74, 222, 128), 0.16)" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
+                    <path d="M24 32 L30 38 L41 26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                  </>
+                )}
+              </svg>
+              <div>
+                <div className="sw-exec-title">
+                  {alertCount > 0 ? `${alertCount} Unauthorized Movement${alertCount > 1 ? 's' : ''}` : 'All Stands Authorized'}
+                </div>
+              </div>
+            </div>
+            <span className={`hud-badge ${alertCount > 0 ? 'is-danger' : 'is-good'}`}>
+              {alertCount > 0 ? 'LOCKED' : 'CLEAR'}
+            </span>
+          </div>
+
+          <div className="sw-stand-strip">
+            {([
+              { id: 'airplane_001', label: 'AIRCRAFT 001', alert: p1Alert },
+              { id: 'airplane_002', label: 'AIRCRAFT 002', alert: p2Alert },
+            ] as const).map((ac) => (
+              <div className={`sw-stand-chip${ac.alert ? ' is-alert' : ''}`} key={ac.id}>
+                <span className={`sw-dot${ac.alert ? ' is-alert' : ''}`} />
+                <span className="sw-stand-name">{ac.label}</span>
+                <span className="sw-stand-state">{ac.alert ? 'UNAUTH' : 'VERIFIED'}</span>
+              </div>
+            ))}
+          </div>
+
+          {alertCount > 0 && (
+            <div className="sw-log-list">
+              {unack.map((a) => (
+                <div className="sw-alert-box" key={a.id}>
+                  <div className="sw-alert-title">{`${a.aircraft.replace('_', ' ').toUpperCase()} · ${a.terminal}`}</div>
+                  <button
+                    type="button"
+                    className="sw-btn"
+                    disabled={!!ackBusy[a.id]}
+                    onClick={async () => {
+                      setAckBusy((m) => ({ ...m, [a.id]: true }));
+                      try {
+                        await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'acknowledge', id: a.id });
+                        const next = await apiCall<AirportState>(`/state${testQuery}`);
+                        setState(next);
+                      } catch {} finally { setAckBusy((m) => ({ ...m, [a.id]: false })); }
+                    }}
+                  >
+                    Acknowledge
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="sw-action-row sw-foot-row" style={{ justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              className="sw-btn"
+              disabled={widgetBusy || !online}
+              onClick={async () => {
+                setWidgetBusy(true);
+                try {
+                  await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'simulate_unauthorized' });
+                  const next = await apiCall<AirportState>(`/state${testQuery}`);
+                  setState(next);
+                } catch {} finally { setWidgetBusy(false); }
+              }}
+            >
+              Simulate Unauthorized Plane
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (id === 'runway_monitor') {
+      const carOn = state?.device?.car_position === 'on_runway';
+      const obs = state?.runway === 'obstructed';
+      const clr = state?.runway === 'clear';
+      const unack = (state?.terminal_monitor?.alerts || []).filter((a) => !a.acknowledged);
+      const p1Alert = unack.some((a) => a.aircraft === 'airplane_001');
+      const p2Alert = unack.some((a) => a.aircraft === 'airplane_002');
+      const p1Pos = mapPosition(state, 'airplane_001');
+      const p2Pos = mapPosition(state, 'airplane_002');
+      return (
+        <div className="sw-wrap">
+          <div className={`sw-rwy-banner${obs ? ' is-blocked' : ''}`}>
+            <div className="sw-rwy-headline">{obs ? 'RUNWAY OBSTRUCTED' : clr ? 'RUNWAY CLEAR' : 'STATUS UNKNOWN'}</div>
+            <span className={`hud-badge ${obs ? 'is-danger' : clr ? 'is-good' : ''}`}>
+              {obs ? 'NO TAKEOFF' : clr ? 'PERMITTED' : 'WAIT'}
+            </span>
+          </div>
+
+          <div className="sw-rwy-stage">
+            <svg viewBox="0 0 420 205" className="sw-rwy-svg" role="img" aria-label="Runway 07/25 Obstruction Monitor">
+              <defs>
+                <pattern id="swGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+                </pattern>
+                <linearGradient id="swRadarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0" />
+                  <stop offset="100%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0.22" />
+                </linearGradient>
+              </defs>
+              <rect width="420" height="205" rx="10" fill="url(#swGrid)" />
+              <g transform="translate(210 92)">
+                <circle r="76" fill="none" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 6" />
+                <circle r="48" fill="none" stroke="rgba(255,255,255,0.06)" />
+                <g className="sw-radar-sweep">
+                  <path d="M0 0 L0 -76 A76 76 0 0 1 66 -38 Z" fill="url(#swRadarGrad)" />
+                  <line x1="0" y1="0" x2="0" y2="-76" stroke="var(--ui-accent, #4ade80)" strokeOpacity="0.5" strokeWidth="1.5" />
+                </g>
+              </g>
+              <g transform="translate(210 80) rotate(-9)">
+                <rect
+                  x="-172"
+                  y="-28"
+                  width="344"
+                  height="56"
+                  rx="10"
+                  fill="#0b121c"
+                  stroke={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'}
+                  strokeWidth="2.5"
+                />
+                {[-130, -78, -26, 26, 78, 130].map((lx, idx) => (
+                  <React.Fragment key={lx}>
+                    <circle className="sw-light" style={{ animationDelay: `${idx * 0.2}s` }} cx={lx} cy="-28" r="2.6" fill={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'} />
+                    <circle className="sw-light" style={{ animationDelay: `${idx * 0.2}s` }} cx={lx} cy="28" r="2.6" fill={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'} />
+                  </React.Fragment>
+                ))}
+                <line className="sw-dash" x1="-130" y1="0" x2="130" y2="0" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="2.8" strokeDasharray="13 11" />
+                <text x="-150" y="6" fill="#fff" fontSize="14" fontWeight="800" textAnchor="middle">07</text>
+                <text x="150" y="6" fill="#fff" fontSize="14" fontWeight="800" textAnchor="middle">25</text>
+                {carOn && (
+                  <g className="sw-car-pulse" transform="translate(0 0)">
+                    <rect x="-34" y="-14" width="68" height="28" rx="6" fill="#ea580c" stroke="#fed7aa" strokeWidth="2" />
+                    <text x="0" y="4" fill="#fff" fontSize="10.5" fontWeight="800" textAnchor="middle">VEHICLE</text>
+                  </g>
+                )}
+              </g>
+              {([
+                { label: 'AIRCRAFT 001', x: 112, pos: p1Pos, alert: p1Alert },
+                { label: 'AIRCRAFT 002', x: 308, pos: p2Pos, alert: p2Alert },
+              ] as const).map((pl) => (
+                <g key={pl.label} transform={`translate(${pl.x} 166)`}>
+                  <rect
+                    x="-78"
+                    y="-24"
+                    width="156"
+                    height="48"
+                    rx="11"
+                    fill={pl.alert ? 'rgba(234,88,12,0.22)' : 'rgba(255,255,255,0.05)'}
+                    stroke={pl.alert ? '#fb923c' : pl.pos === 'parked' ? 'var(--ui-accent, #4ade80)' : 'rgba(255,255,255,0.22)'}
+                    strokeWidth="1.8"
+                  />
+                  <path
+                    transform="translate(-52 0) scale(0.8)"
+                    fill={pl.alert ? '#fb923c' : pl.pos === 'parked' ? 'var(--ui-accent, #4ade80)' : '#94a3b8'}
+                    d="M0 -18 L3 -6 L17 1 L17 5 L3 1 L2 11 L7 15 L7 18 L0 16 L-7 18 L-7 15 L-2 11 L-3 1 L-17 5 L-17 1 L-3 -6 Z"
+                  />
+                  <text x="14" y="-3" fill="#fff" fontSize="11.5" fontWeight="800" textAnchor="middle">{pl.label}</text>
+                  <text x="14" y="13" fill={pl.alert ? '#fdba74' : '#cbd5e1'} fontSize="10" fontWeight="700" textAnchor="middle">
+                    {pl.alert ? 'UNAUTH ALERT' : pl.pos.toUpperCase()}
+                  </text>
+                </g>
+              ))}
+            </svg>
+          </div>
+
+          <div className="sw-action-row sw-foot-row">
+            <span className="sw-foot-note">
+              Safety interlock: <strong>{obs ? 'ENGAGED' : 'READY'}</strong>
+            </span>
+            <button
+              type="button"
+              className={`sw-btn${carOn ? '' : ' is-danger'}`}
+              disabled={widgetBusy || !online}
+              onClick={async () => {
+                setWidgetBusy(true);
+                try {
+                  await sendCommand({ action: 'set_car_position', position: carOn ? 'off_runway' : 'on_runway' });
+                } finally { setWidgetBusy(false); }
+              }}
+            >
+              {carOn ? 'Clear Runway' : 'Move Car Onto Runway'}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return null;
+  };
+
+  const isFuelGraphWidget = id === 'fuel_graph' || /^fuel_graph_[1-4]$/.test(id);
+  const renderHeaderCalendar = () => {
+    if (!isFuelGraphWidget) return null;
+    const activeTank: 1 | 2 | 3 | 4 = /^fuel_graph_[1-4]$/.test(id)
+      ? (Number(id.slice(-1)) as 1 | 2 | 3 | 4)
+      : graphTab;
+    const toDateKey = (ms: number) => {
+      const d = new Date(ms);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    const hasDataDates = new Set(
+      history
+        .filter((r) => r.category === 'fuel' && r.silo === activeTank && Number.isFinite(r.after_litres))
+        .map((r) => Date.parse(r.timestamp))
+        .filter((t) => Number.isFinite(t))
+        .map(toDateKey)
+    );
+    const todayKey = toDateKey(nowMs);
+    const calYear = fgCalMonth.getFullYear();
+    const calMonthIdx = fgCalMonth.getMonth();
+    const calFirstDay = new Date(calYear, calMonthIdx, 1).getDay();
+    const calDaysInMonth = new Date(calYear, calMonthIdx + 1, 0).getDate();
+    const calMonthLabel = fgCalMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const calCells: Array<{ day: number; key: string } | null> = [];
+    for (let i = 0; i < calFirstDay; i++) calCells.push(null);
+    for (let d = 1; d <= calDaysInMonth; d++) {
+      calCells.push({
+        day: d,
+        key: `${calYear}-${String(calMonthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      });
+    }
+    const selectDate = (nextKey: string) => {
+      setFgDate(nextKey);
+      setFgZoom(1);
+      setFgPan(0);
+      setHoveredPt(null);
+      setFgCalOpen(false);
+    };
+
+    return (
+      <div className="fg-header-actions">
+        {fgDate && (
+          <button
+            type="button"
+            className="fg-date-chip"
+            onClick={() => selectDate('')}
+            title="Clear date filter"
+          >
+            {`${new Date(`${fgDate}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })} ×`}
+          </button>
+        )}
+        <div className="fg-cal-anchor">
+          <button
+            type="button"
+            className={`fg-cal-btn${fgDate || fgCalOpen ? ' is-active' : ''}`}
+            onClick={() => setFgCalOpen((v) => !v)}
+            aria-expanded={fgCalOpen}
+            aria-label="Choose date"
+            title={fgDate ? `Date: ${fgDate}` : 'Choose date'}
+          >
+            <svg viewBox="0 0 24 24" className="fg-cal-icon" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="17" rx="3" />
+              <line x1="8" y1="2.5" x2="8" y2="6" />
+              <line x1="16" y1="2.5" x2="16" y2="6" />
+              <line x1="3" y1="9.5" x2="21" y2="9.5" />
+              <circle cx="8" cy="14" r="1" fill="currentColor" stroke="none" />
+              <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+              <circle cx="16" cy="14" r="1" fill="currentColor" stroke="none" />
+            </svg>
+          </button>
+
+          {fgCalOpen && (
+            <>
+              <div className="fg-cal-backdrop" onClick={() => setFgCalOpen(false)} />
+              <div className="fg-cal-popover" role="dialog" aria-label="Calendar">
+                <div className="fg-cal-head">
+                  <span className="fg-cal-month">{calMonthLabel}</span>
+                  <div className="fg-cal-nav">
+                    <button
+                      type="button"
+                      className="fg-cal-nav-btn"
+                      onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx - 1, 1))}
+                      aria-label="Previous month"
+                    >
+                      ‹
+                    </button>
+                    <button
+                      type="button"
+                      className="fg-cal-nav-btn"
+                      onClick={() => setFgCalMonth(new Date(calYear, calMonthIdx + 1, 1))}
+                      aria-label="Next month"
+                    >
+                      ›
+                    </button>
+                  </div>
+                </div>
+
+                <div className="fg-cal-weekdays">
+                  {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((wd) => (
+                    <span key={wd}>{wd}</span>
+                  ))}
+                </div>
+
+                <div className="fg-cal-grid">
+                  {calCells.map((cell, idx) =>
+                    cell ? (
+                      <button
+                        key={cell.key}
+                        type="button"
+                        className={[
+                          'fg-cal-day',
+                          cell.key === fgDate ? 'is-selected' : '',
+                          cell.key === todayKey ? 'is-today' : '',
+                          hasDataDates.has(cell.key) ? 'has-data' : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' ')}
+                        onClick={() => selectDate(cell.key)}
+                      >
+                        {cell.day}
+                      </button>
+                    ) : (
+                      <span key={`empty-${idx}`} className="fg-cal-empty" />
+                    )
+                  )}
+                </div>
+
+                <div className="fg-cal-foot">
+                  <button type="button" className="fg-cal-foot-btn" onClick={() => selectDate('')}>
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    className="fg-cal-foot-btn is-accent"
+                    onClick={() => {
+                      const now = new Date(nowMs);
+                      setFgCalMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+                      selectDate(todayKey);
+                    }}
+                  >
+                    Today
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -952,7 +1440,10 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               {identity}
             </span>
           </h1>
-          <span className={`live-dot${online ? ' online' : ''}`} title={online ? 'ESP32 online' : 'ESP32 offline'} />
+          <div className="card-header-right">
+            {renderHeaderCalendar()}
+            <span className={`live-dot${online ? ' online' : ''}`} title={online ? 'ESP32 online' : 'ESP32 offline'} />
+          </div>
         </div>
         {renderBody()}
         {(outcome || liveError) && <p className="status">{liveError || outcome}</p>}

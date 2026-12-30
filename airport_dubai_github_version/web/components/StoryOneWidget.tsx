@@ -223,43 +223,21 @@ export function StoryOneWidget() {
           })}
         </div>
 
-        {/* Row 2: AIRCRAFT AUTO SIMULATION */}
-        <div className="s1-auto-card">
-          <div className="s1-auto-title">Aircraft Auto Simulation</div>
-
-          <div className="s1-auto-controls">
+        {/* Single clean Auto Mode row */}
+        <div className="s1-auto-card" style={{ flexWrap: 'nowrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <span className="s1-auto-title">Auto Mode</span>
             <span className={`s1-countdown${autoOn && !auto?.pause_reason ? ' is-running' : ''}`}>
-              {!auto ? 'N/A' : !autoOn ? 'OFF' : auto.pause_reason ? 'PAUSED' : `NEXT ${auto.next_seconds ?? '—'}S`}
+              {!auto ? 'OFF' : !autoOn ? 'OFF' : auto.pause_reason ? 'PAUSED' : `NEXT ${auto.next_seconds ?? '—'}S`}
             </span>
-            <button
-              type="button"
-              className={`s1-btn s1-btn-toggle${idleOn ? ' is-on' : ''}`}
-              disabled={autoBusy || typeof auto?.idle_stop_enabled !== 'boolean'}
-              onClick={() => toggleAuto({ idle_stop_enabled: !idleOn })}
-            >
-              10-MIN IDLE STOP {idleOn ? 'ON' : 'OFF'}
-            </button>
-            <button
-              type="button"
-              className={`s1-btn s1-btn-auto${autoOn ? ' is-running' : ''}`}
-              disabled={autoBusy || !auto || (!autoOn && (!online || state?.fuel_demo?.mode === 'timed'))}
-              onClick={() => toggleAuto({ enabled: !autoOn })}
-            >
-              {autoOn ? 'STOP AUTO' : 'START AUTO'}
-            </button>
           </div>
-        </div>
-
-        {/* Row 3: OPERATIONS HISTORY -> CLEAR HISTORY */}
-        <div className="s1-history-bar">
-          <span className="s1-history-title">Operations History · {history.length} events</span>
           <button
             type="button"
-            className="s1-btn s1-btn-clear"
-            disabled={clearBusy}
-            onClick={clearHistory}
+            className={`s1-btn s1-btn-auto${autoOn ? ' is-running' : ''}`}
+            disabled={autoBusy || !auto || (!autoOn && (!online || state?.fuel_demo?.mode === 'timed'))}
+            onClick={() => toggleAuto({ enabled: !autoOn })}
           >
-            {clearBusy ? 'CLEARING…' : 'CLEAR HISTORY'}
+            {autoOn ? 'STOP AUTO' : 'START AUTO'}
           </button>
         </div>
 

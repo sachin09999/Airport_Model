@@ -5,6 +5,8 @@ interface SimStore {
   seq: number;
   silos: number[]; // litres [0..900] x 4
   carOnRunway: boolean;
+  car2OnRunway: boolean;
+  personOnRunway: boolean;
   positions: Record<string, 'parked' | 'departed'>;
   flights: Array<{ id: string; name: string; landed: string; departed: string | null; aircraft_id: string }>;
   alerts: Array<{
@@ -111,6 +113,8 @@ function seedStore(): SimStore {
     seq: 1,
     silos: [900, 600, 600, 300],
     carOnRunway: false,
+    car2OnRunway: false,
+    personOnRunway: false,
     positions: {
       airplane_001: 'parked',
       airplane_002: 'departed',
@@ -182,9 +186,17 @@ export function getSimState(): AirportState {
     mqtt_connected: true,
     device: {
       car_position: s.carOnRunway ? 'on_runway' : 'off_runway',
+      car_2_position: s.car2OnRunway ? 'on_runway' : 'off_runway',
+      person_position: s.personOnRunway ? 'on_runway' : 'off_runway',
       aircraft_position: s.positions.airplane_001,
       aircraft_positions: { ...s.positions },
       silo_litres: [...s.silos],
+      silo_meta: [
+        { fuel_type: 'Biodiesel B20 (20%)', temperature_c: 10, battery_pct: 50, online: true },
+        { fuel_type: 'Biodiesel B20 (20%)', temperature_c: 11, battery_pct: 72, online: true },
+        { fuel_type: 'Biodiesel B20 (20%)', temperature_c: 10, battery_pct: 64, online: true },
+        { fuel_type: 'Biodiesel B20 (20%)', temperature_c: 12, battery_pct: 88, online: true },
+      ],
       boot_id: 'TEST_SIM_BOOT',
       seq: s.seq,
       uptime_ms: Math.floor(process.uptime() * 1000),
@@ -386,6 +398,10 @@ export function handleSimRequest(path: string, method: string, body: Record<stri
         category: 'runway',
         type: s.carOnRunway ? 'obstructed' : 'clear',
       });
+    } else if (action === 'set_car_2_position') {
+      s.car2OnRunway = body.position === 'on_runway';
+    } else if (action === 'set_person_position') {
+      s.personOnRunway = body.position === 'on_runway';
     } else if (action === 'land') {
       const aid = String(body.aircraft_id || 'airplane_001');
       s.positions[aid] = 'parked';

@@ -17,10 +17,14 @@
 Servo servo1;
 Servo servo2;
 Servo servo3;
+Servo servo4;
+Servo servo5;
 
 constexpr int SERVO1_PIN = 25;
 constexpr int SERVO2_PIN = 26;
 constexpr int SERVO3_PIN = 33;
+constexpr int CAR2_PIN = 18;
+constexpr int PERSON_PIN = 19;
 constexpr unsigned long FUEL_FADE_MS = 1000;
 
 // Conservative starting range for your servo.
@@ -65,10 +69,12 @@ const char *rootState="airport_dubai/model01/esp32/state";
 int fuel[4]={0,0,0,0};
 bool parked[2]={false,false}, carOnRunway=false;
 int aircraftPulse[2]={MIN_PULSE_US,MIN_PULSE_US}, carPulse=MIN_PULSE_US;
+bool auxiliaryOnRunway[2]={false,false};
+int auxiliaryPulse[2]={MIN_PULSE_US,MIN_PULSE_US};
 const char *aircraftIds[2]={"airplane_001","airplane_002"};
 bool secondRestored=false;
-// Slots 0..3: physical tanks, 4: car, 5..6: airplanes.
-Operation operations[7];
+// Slots 0..3: tanks, 4: car, 5..6: airplanes, 7: car 2, 8: person.
+Operation operations[9];
 AckRecord acknowledgments[32];
 unsigned int nextAck=0;
 String bootId, incomingNonce;
@@ -76,30 +82,32 @@ uint32_t stateSequence=0;
 unsigned long lastConnect, lastLocalConnect, lastState;
 Preferences preferences;
 bool storageReady=false, savedValid=false;
-uint8_t savedState[8]={};
+uint8_t savedState[10]={};
 
 // One NVS blob keeps levels and completed endpoints together atomically.
 bool loadState(){
   storageReady=preferences.begin("airport",false);
   if(!storageReady){Serial.println("State storage unavailable");return false;}
-  uint8_t state[8]={};
+  uint8_t state[10]={};
   size_t length=preferences.getBytesLength("state");
-  if((length!=7&&length!=8)||preferences.getBytes("state",state,length)!=length)return false;
-  if((length==7&&state[0]!=1)||(length==8&&state[0]!=2)||state[5]>1||state[6]>1||state[7]>1)return false;
+  if((length!=7&&length!=8&&length!=10)||preferences.getBytes("state",state,length)!=length)return false;
+  if((length==7&&state[0]!=1)||(length==8&&state[0]!=2)||(length==10&&state[0]!=3)||state[5]>1||state[6]>1||state[7]>1||(length==10&&(state[8]>1||state[9]>1)))return false;
   for(int i=0;i<4;i++)if(state[i+1]>3)return false;
   for(int i=0;i<4;i++)fuel[i]=state[i+1]*300;
   parked[0]=state[5];carOnRunway=state[6];parked[1]=state[7];
   for(int i=0;i<2;i++)aircraftPulse[i]=parked[i]?MAX_PULSE_US:MIN_PULSE_US;
   carPulse=carOnRunway?CAR_MAX_PULSE_US:MIN_PULSE_US;
-  secondRestored=length==8;
-  memcpy(savedState,state,sizeof(state));savedValid=secondRestored;
+  for(int i=0;i<2;i++){auxiliaryOnRunway[i]=length==10&&state[8+i];auxiliaryPulse[i]=auxiliaryOnRunway[i]?CAR_MAX_PULSE_US:MIN_PULSE_US;}
+  secondRestored=length>=8;
+  memcpy(savedState,state,sizeof(state));savedValid=length==10;
   return true;
 }
 
 bool saveState(){
-  uint8_t state[8]={2};
+  uint8_t state[10]={3};
   for(int i=0;i<4;i++)state[i+1]=fuel[i]/300;
   state[5]=parked[0];state[6]=carOnRunway;state[7]=parked[1];
+  state[8]=auxiliaryOnRunway[0];state[9]=auxiliaryOnRunway[1];
   if(savedValid&&memcmp(savedState,state,sizeof(state))==0)return true;
   if(!storageReady||preferences.putBytes("state",state,sizeof(state))!=sizeof(state)){
     Serial.println("Failed to save completed state");return false;
@@ -120,7 +128,10 @@ bool sendBrightness(uint8_t ch,int brightness){
 }
 String resourceName(int slot){
   if(slot<4)return String("tank_")+String(slot+1);
-  return slot==4?String("car"):String(aircraftIds[slot-5]);
+  if(slot==4)return "car";
+  if(slot==7)return "car_2";
+  if(slot==8)return "person";
+  return String(aircraftIds[slot-5]);
 }
 bool anyOperation(){
   for(auto &op:operations)if(op.active)return true;
@@ -134,9 +145,11 @@ void fillState(JsonDocument &d){
   JsonObject positions=d["aircraft_positions"].to<JsonObject>();
   for(int i=0;i<2;i++)positions[aircraftIds[i]]=parked[i]?"parked":"departed";
   d["car_position"]=carOnRunway?"on_runway":"off_runway";
+  d["car_2_position"]=auxiliaryOnRunway[0]?"on_runway":"off_runway";
+  d["person_position"]=auxiliaryOnRunway[1]?"on_runway":"off_runway";
   d["concurrent_operations"]=true;
   JsonArray active=d["active_operations"].to<JsonArray>();
-  for(int i=0;i<7;i++)if(operations[i].active){
+  for(int i=0;i<9;i++)if(operations[i].active){
     JsonObject entry=active.add<JsonObject>();
     entry["resource"]=resourceName(i);entry["command_id"]=operations[i].id;
   }
@@ -245,9 +258,13 @@ void onCommand(char*,byte *bytes,unsigned int size){
     if(pos!="on_runway"&&pos!="off_runway"){failCommand(id,"Unknown car position");return;}
     if(operations[5].active||operations[6].active){failCommand(id,"Aircraft moving");return;}
     slot=4;high=pos=="on_runway";
+  }else if(action=="set_car_2_position"||action=="set_person_position"){
+    String pos=d["position"]|"";
+    if(pos!="on_runway"&&pos!="off_runway"){failCommand(id,"Unknown auxiliary position");return;}
+    slot=action=="set_car_2_position"?7:8;high=pos=="on_runway";
   }else{failCommand(id,"Unknown action");return;}
   // The backend queues the other aircraft. Reject overlapping direct MQTT requests too.
-  if(slot>=5 && operations[slot==5?6:5].active){
+  if((slot==5||slot==6) && operations[slot==5?6:5].active){
     failCommand(id,"Other airplane is moving");return;
   }
   Operation &op=operations[slot];
@@ -258,22 +275,23 @@ void onCommand(char*,byte *bytes,unsigned int size){
     op.level=op.up?op.before/300:op.before/300-1;
     if(target==op.before){finishFuel(slot);return;}
   }else{
-    op.up=high;op.from=slot==4?carPulse:aircraftPulse[slot-5];
-    op.to=high?(slot==4?CAR_MAX_PULSE_US:MAX_PULSE_US):MIN_PULSE_US;
+    op.up=high;op.from=slot==4?carPulse:slot>=7?auxiliaryPulse[slot-7]:aircraftPulse[slot-5];
+    op.to=high?((slot==4||slot>=7)?CAR_MAX_PULSE_US:MAX_PULSE_US):MIN_PULSE_US;
   }
   op.active=true;
 }
 void updateMotion(unsigned long t){
-  for(int slot=4;slot<7;slot++){
+  for(int slot=4;slot<9;slot++){
     Operation &op=operations[slot];
     if(!op.active||t-op.step<UPDATE_MS)continue;
     op.step=t;
     bool done=t-op.start>=MOVE_TIME_MS||op.from==op.to;
     int pulse=done?op.to:roundf(op.from+(op.to-op.from)*cubicEaseInOut(float(t-op.start)/MOVE_TIME_MS));
     if(slot==4){servo1.writeMicroseconds(pulse);carPulse=pulse;}
+    else if(slot>=7){(slot==7?servo4:servo5).writeMicroseconds(pulse);auxiliaryPulse[slot-7]=pulse;}
     else{(slot==5?servo2:servo3).writeMicroseconds(pulse);aircraftPulse[slot-5]=pulse;}
     if(done){
-      if(slot==4)carOnRunway=op.up;else parked[slot-5]=op.up;
+      if(slot==4)carOnRunway=op.up;else if(slot>=7)auxiliaryOnRunway[slot-7]=op.up;else parked[slot-5]=op.up;
       op.active=false;
       if(!saveState()){failCommand(op.id,"Movement completed but state save failed; restart may restore an older position");continue;}
       JsonDocument ack;ack["status"]="applied";finishCommand(op.id,ack);
@@ -310,6 +328,7 @@ void bootFillTanks(){
 void setup(){
   Serial.begin(115200);
   bool restored=loadState();
+  bool auxiliaryRestored=savedValid;
   // esp_random() is only pseudo-random before Wi-Fi starts, so add a stored boot
   // counter: a repeated boot ID would make the backend ignore this board's state.
   uint32_t boots=0;
@@ -321,12 +340,17 @@ void setup(){
     bootFillTanks();
   }
   servo1.setPeriodHertz(50);servo2.setPeriodHertz(50);servo3.setPeriodHertz(50);
+  servo4.setPeriodHertz(50);servo5.setPeriodHertz(50);
   servo1.attach(SERVO1_PIN,MIN_PULSE_US,CAR_MAX_PULSE_US);
   servo1.writeMicroseconds(restored?carPulse:STARTUP_PULSE_US);
   servo2.attach(SERVO2_PIN,MIN_PULSE_US,MAX_PULSE_US);
   servo2.writeMicroseconds(restored?aircraftPulse[0]:STARTUP_PULSE_US);
   servo3.attach(SERVO3_PIN,MIN_PULSE_US,MAX_PULSE_US);
   servo3.writeMicroseconds(secondRestored?aircraftPulse[1]:STARTUP_PULSE_US);
+  servo4.attach(CAR2_PIN,MIN_PULSE_US,CAR_MAX_PULSE_US);
+  servo5.attach(PERSON_PIN,MIN_PULSE_US,CAR_MAX_PULSE_US);
+  servo4.writeMicroseconds(auxiliaryRestored?auxiliaryPulse[0]:STARTUP_PULSE_US);
+  servo5.writeMicroseconds(auxiliaryRestored?auxiliaryPulse[1]:STARTUP_PULSE_US);
   if(!restored||!secondRestored){
     // No feedback sensor: centre is only an assumed initial physical position.
     // Complete this ramp before connecting MQTT or advertising endpoint state.
@@ -343,7 +367,18 @@ void setup(){
       (plane==0?servo2:servo3).writeMicroseconds(aircraftPulse[plane]);
     }
     servo1.writeMicroseconds(carPulse);servo2.writeMicroseconds(aircraftPulse[0]);servo3.writeMicroseconds(aircraftPulse[1]);
-    saveState(); // Failure is logged; later commands retry and report errors.
+    if(auxiliaryRestored)saveState(); // Otherwise save after the new servos reach their endpoints.
+  }
+  if(!auxiliaryRestored){
+    unsigned long start=millis();
+    while(millis()-start<MOVE_TIME_MS){
+      float progress=float(millis()-start)/MOVE_TIME_MS;
+      int pulse=roundf(STARTUP_PULSE_US+(MIN_PULSE_US-STARTUP_PULSE_US)*cubicEaseInOut(progress));
+      servo4.writeMicroseconds(pulse);servo5.writeMicroseconds(pulse);
+      delay(UPDATE_MS);
+    }
+    servo4.writeMicroseconds(MIN_PULSE_US);servo5.writeMicroseconds(MIN_PULSE_US);
+    saveState();
   }
   WiFi.onEvent([](arduino_event_id_t) {
     Serial.printf("[WiFi] ESP32 IP address: %s\n", WiFi.localIP().toString().c_str());

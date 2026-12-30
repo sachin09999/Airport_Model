@@ -210,10 +210,16 @@ def restore_device_history(db):
         """, (aircraft_id,)).fetchone()
         if row:
             positions[aircraft_id] = "departed" if row["departed"] else "parked"
-    if any(level is not None for level in levels) or total is not None or car or positions:
+    auxiliary = {}
+    for name in ("car_2", "person"):
+        row = db.execute("""SELECT json_extract(body, '$.position') AS position FROM commands
+            WHERE status='applied' AND json_extract(body, '$.action')=?
+            ORDER BY created DESC, rowid DESC LIMIT 1""", (f"set_{name}_position",)).fetchone()
+        auxiliary[f"{name}_position"] = row["position"] if row else None
+    if any(level is not None for level in levels) or total is not None or car or positions or any(auxiliary.values()):
         save_device_snapshot(db, dict(silo_litres=levels, car_position=car["position"] if car else None,
                                      aircraft_position=positions.get("airplane_001"),
-                                     aircraft_positions=positions), total)
+                                     aircraft_positions=positions, **auxiliary), total)
 
 
 def event(db, category, body, at):
@@ -256,7 +262,7 @@ def receive_state(data, broker="cloud"):
         operations=[]
         if data.get("concurrent_operations") is True:
             raw=data.get("active_operations")
-            if not isinstance(raw,list) or len(raw)>7:return
+            if not isinstance(raw,list) or len(raw)>9:return
             seen=set()
             for op in raw:
                 if not isinstance(op,dict):return
@@ -267,6 +273,11 @@ def receive_state(data, broker="cloud"):
                 except ValueError:return
                 operations.append(dict(resource=reverse_resource(resource),command_id=cid,status="running"))
         readings = {k:data[k] for k in ("car_position","aircraft_position")}
+        for name in ("car_2", "person"):
+            key=f"{name}_position"
+            if key in data:
+                if data[key] not in ("on_runway", "off_runway"):return
+                readings[key]=data[key]
         readings["silo_litres"] = list(reversed(data["silo_litres"]))
         readings["aircraft_positions"] = dict(positions)
         with database() as db:
@@ -364,6 +375,8 @@ def apply_ack(db,data,at=None):
         event(db,"flight",dict(type=action,flight_id=fid,aircraft_id=cmd.get("aircraft_id","airplane_001"),turnaround_ms=duration),at)
     elif action=="set_car_position" and device and not newer_state:
         device["car_position"]=cmd["position"]
+    elif action in ("set_car_2_position", "set_person_position") and device and not newer_state:
+        device[action[4:]]=cmd["position"]
     if device and not newer_state:
         device.setdefault("awaiting_state",{})[command_resource(cmd)] = row["id"]
         if data.get("boot_id")==device.get("boot_id") and type(data.get("seq")) is int:
@@ -601,6 +614,8 @@ def live_reading(command_id, resource):
         return device["aircraft_positions"].get(resource)
     if resource=="car":
         return device.get("car_position")
+    if resource in ("car_2", "person"):
+        return device.get(f"{resource}_position")
     return device["silo_litres"][int(resource[-1])-1]
 
 
@@ -967,7 +982,7 @@ def run_fuel_demo():
         time.sleep(0.25)
 
 
-RESOURCES = {"car", *AIRCRAFT, *(f"tank_{i}" for i in range(1,5))}
+RESOURCES = {"car", "car_2", "person", *AIRCRAFT, *(f"tank_{i}" for i in range(1,5))}
 
 
 def reverse_resource(resource):
@@ -977,6 +992,8 @@ def reverse_resource(resource):
 def command_resource(body):
     if body["action"]=="set_fuel":return f"tank_{body['silo']}"
     if body["action"]=="set_car_position":return "car"
+    if body["action"]=="set_car_2_position":return "car_2"
+    if body["action"]=="set_person_position":return "person"
     return body.get("aircraft_id","airplane_001")
 
 
@@ -1274,6 +1291,8 @@ def command(db, body, *, automatic=False, departure_id=None, movement_demo=False
             cmd["aircraft_name"]=AIRCRAFT[aircraft_id]
     elif action=="set_car_position" and body.get("position") in ("on_runway","off_runway"):
         cmd["position"]=body["position"]
+    elif action in ("set_car_2_position", "set_person_position") and body.get("position") in ("on_runway", "off_runway"):
+        cmd["position"]=body["position"]
     else:
         raise ValueError("Unknown action or invalid position")
     if scheduled:
@@ -1299,6 +1318,8 @@ def command(db, body, *, automatic=False, departure_id=None, movement_demo=False
     if action in ("land", "takeoff") and air_auto.enabled and not scheduled:
         raise Problem(409, "Aircraft Auto Simulation is on. Stop Auto to use manual controls.")
     resource=command_resource(cmd)
+    if resource in ("car_2", "person") and f"{resource}_position" not in device:
+        raise Problem(503,"Update ESP32 firmware for " + ("Car 2" if resource=="car_2" else "Person"))
     running=active_operations(db)
     concurrent=bool(device and device.get("concurrent_operations"))
     if any(op["status"]=="unconfirmed" and (op["resource"]==resource or
@@ -1419,7 +1440,7 @@ def route(method,path,query,body):
             if online:
                 # A copy: the MQTT thread may update the live reading while this response is sent.
                 readings = {k: copy.deepcopy(v) for k, v in device.items()
-                            if k in ("car_position","aircraft_position","silo_litres","aircraft_positions",
+                            if k in ("car_position","car_2_position","person_position","aircraft_position","silo_litres","aircraft_positions",
                                      "boot_id","seq","uptime_ms","concurrent_operations","active_operations")}
                 total = sum(readings["silo_litres"])
             else:

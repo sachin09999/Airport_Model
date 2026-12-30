@@ -60,6 +60,9 @@ export function DirectoryView() {
               >
                 {testMode ? '● Test Mode: ON' : '○ Test Mode: OFF'}
               </button>
+              <Link className="dir-link" href="/airport_dubai/hud">
+                AR HUD View
+              </Link>
               <Link className="dir-link" href="/airport_dubai/editor.html">
                 UI Size Editor
               </Link>
@@ -80,10 +83,15 @@ export function DirectoryView() {
         {Object.entries(WIDGETS).map(([key, title]) => {
           const tank = key.startsWith('silo_');
           const allTanks = key === 'all_tanks';
-          const readOnly = tank || allTanks || ['turnaround_time', 'fuel_graph', 'airplane_001', 'airplane_002'].includes(key);
-          const height = allTanks ? 370 : tank ? 215 : key === 'fuel_graph' ? 380 : key === 'turnaround_time' ? 295 : readOnly ? 190 : 245;
-          const width = allTanks ? 620 : tank ? 460 : key === 'fuel_graph' ? 480 : 460;
-          const relUrl = allTanks ? '/airport_dubai/tanks.html' : `/airport_dubai/widget.html?id=${key}`;
+          const isFuelGraph = key === 'fuel_graph' || key.startsWith('fuel_graph_');
+          const readOnly = tank || allTanks || ['turnaround_time', 'airplane_001', 'airplane_002'].includes(key) || isFuelGraph;
+          const height = allTanks ? 440 : tank ? 345 : isFuelGraph ? 420 : key === 'turnaround_time' ? 295 : readOnly ? 190 : 245;
+          const width = allTanks ? 640 : tank ? 460 : isFuelGraph ? 500 : 460;
+          const relUrl = allTanks
+            ? '/airport_dubai/tanks.html'
+            : key.startsWith('fuel_graph_')
+              ? `/airport_dubai/fuel-history/tank-${key.slice(-1)}`
+              : `/airport_dubai/widget.html?id=${key}`;
           const fullUrl = origin ? `${origin}${relUrl}` : relUrl;
           const iframeCode = `<iframe src="${fullUrl}" width="${width}" height="${height}" style="border:none;max-width:100%;background:transparent" allowtransparency="true" title="${title}"></iframe>`;
 
