@@ -440,7 +440,12 @@ export function EditorView() {
           <iframe
             ref={iframeRef}
             className="ed-iframe"
-            src={activePreview.url}
+            style={{ background: 'transparent' }}
+            src={(() => {
+              const base = activePreview.url.replace(/transparent=1\b/, 'transparent=true');
+              if (bgMode === 'dark' || /[?&]transparent=true\b/.test(base)) return base;
+              return `${base}${base.includes('?') ? '&' : '?'}transparent=true`;
+            })()}
             title={activePreview.label}
             onLoad={() => pushToIframe(cfg)}
           />
