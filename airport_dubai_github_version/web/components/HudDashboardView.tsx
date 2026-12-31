@@ -391,7 +391,7 @@ export function HudDashboardView() {
                       onClick={async () => {
                         setBusy(true);
                         try {
-                          await apiCall('/fuel-demo', 'POST', { action: 'toggle_auto_refill', enabled: !fuelRefillActive });
+                          await apiCall('/fuel-demo', 'POST', { action: 'auto_refill', enabled: !fuelRefillActive });
                           const st = await apiCall<AirportState>('/state');
                           setState(st);
                         } catch {}
@@ -575,7 +575,52 @@ export function HudDashboardView() {
       )}
 
       {subTab === 'tanks' && selectedTankGraph == null && (
-        <section className="ah-tanks-grid">
+        <>
+          <section className="ah-panel" style={{ marginBottom: 14, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span className="ah-hero-title" style={{ fontSize: 13 }}>Fuel Mode</span>
+              {(['off', 'timed', 'takeoff'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`ah-pill${(state?.fuel_demo?.mode || 'off') === m ? ' is-active' : ''}`}
+                  disabled={busy || !online || !!state?.fuel_demo?.refill_locked}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await apiCall('/fuel-demo', 'POST', { action: 'mode', mode: m });
+                      setState(await apiCall<AirportState>('/state'));
+                    } catch {}
+                    finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {m === 'off' ? 'Off' : m === 'timed' ? 'Timed' : 'Takeoff'}
+                </button>
+              ))}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="ah-pill"
+                disabled={busy || !online || !state?.fuel_demo?.can_refill}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await apiCall('/fuel-demo', 'POST', { action: 'refill' });
+                    setState(await apiCall<AirportState>('/state'));
+                  } catch {}
+                  finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Refill All
+              </button>
+            </div>
+          </section>
+          <section className="ah-tanks-grid">
           {[0, 1, 2, 3].map((i) => {
             const litres = device?.silo_litres?.[i];
             const pct = litres == null ? 0 : Math.round((litres / 900) * 100);
@@ -632,6 +677,7 @@ export function HudDashboardView() {
             );
           })}
         </section>
+        </>
       )}
 
       {subTab === 'turnaround' && (

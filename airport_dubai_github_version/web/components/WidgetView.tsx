@@ -9,6 +9,7 @@ import {
   AirportState,
   CONTROLS,
   DEFAULT_FUEL_TYPE,
+  FUEL_PHASES,
   HistoryEvent,
   LEVELS,
   LITRES_PER_LEVEL,
@@ -28,6 +29,7 @@ import {
 const ORANGE_WIDGETS = new Set([
   'turnaround_time',
   'fuel_graph',
+  'fuel_demo',
   'fuel_graph_1',
   'fuel_graph_2',
   'fuel_graph_3',
@@ -97,6 +99,89 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [fgDrag, setFgDrag] = useState<{ startX: number; startPan: number; width: number } | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'flight' | 'fuel'>('all');
   const [widgetBusy, setWidgetBusy] = useState(false);
+  const [alarmsArmed, setAlarmsArmed] = useState(false);
+  const [alarmMuted, setAlarmMuted] = useState(false);
+  const [ackFuelIds, setAckFuelIds] = useState<Record<string, boolean>>({});
+  const alarmCtxRef = React.useRef<AudioContext | null>(null);
+  const lastAlarmKeyRef = React.useRef('');
+
+  const speakAlert = (text: string) => {
+    try {
+      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.rate = 0.98;
+      utter.pitch = 1;
+      utter.volume = 1;
+      window.speechSynthesis.speak(utter);
+    } catch {}
+  };
+
+  useEffect(() => {
+    if (!alarmsArmed || alarmMuted || id !== 'fuel_alert') return;
+    const total = state?.total_litres;
+    if (total == null) return;
+    const silos = state?.device?.silo_litres || [];
+    const emptyTanks = silos.map((v, i) => (v === 0 ? i + 1 : null)).filter((x): x is number => x != null);
+    const lowTanks = silos.map((v, i) => (v > 0 && v <= 300 ? i + 1 : null)).filter((x): x is number => x != null);
+    const isCritTotal = total <= 600;
+    const isLowTotal = !!state?.low_fuel;
+    const totalGal = toGallons(total);
+
+    const parts: string[] = [];
+    let levelKey = 'ok';
+    if (isCritTotal) {
+      levelKey = `crit-total-${total}`;
+      parts.push(`Critical fuel alert. Total fuel is ${totalGal.toLocaleString('en-US')} gallons. Takeoff is blocked. Please refill all tanks immediately.`);
+    } else if (isLowTotal) {
+      levelKey = `low-total-${total}`;
+      parts.push(`Low fuel warning. Total fuel is ${totalGal.toLocaleString('en-US')} gallons, below the 1,667 gallon reserve.`);
+    }
+    if (emptyTanks.length > 0) {
+      levelKey += `-empty-${emptyTanks.join(',')}`;
+      parts.push(`${emptyTanks.length === 1 ? `Tank ${emptyTanks[0]} is` : `Tanks ${emptyTanks.join(' and ')} are`} empty.`);
+    } else if (lowTanks.length > 0) {
+      levelKey += `-low-${lowTanks.join(',')}`;
+      parts.push(`${lowTanks.length === 1 ? `Tank ${lowTanks[0]} is` : `Tanks ${lowTanks.join(' and ')} are`} running low.`);
+    }
+
+    if (parts.length === 0) {
+      if (lastAlarmKeyRef.current && lastAlarmKeyRef.current !== 'ok') {
+        lastAlarmKeyRef.current = 'ok';
+        speakAlert(`Fuel restored. Total capacity is now ${totalGal.toLocaleString('en-US')} gallons. All tanks normal.`);
+      }
+      return;
+    }
+
+    if (lastAlarmKeyRef.current === levelKey) return;
+    lastAlarmKeyRef.current = levelKey;
+    const isCrit = isCritTotal || emptyTanks.length > 0;
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        if (!alarmCtxRef.current) alarmCtxRef.current = new AudioCtx();
+        const ctx = alarmCtxRef.current;
+        if (ctx.state === 'suspended') void ctx.resume();
+        const now = ctx.currentTime;
+        [0, 0.22].forEach((offset, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isCrit ? 880 : 660, now + offset);
+          gain.gain.setValueAtTime(0.0001, now + offset);
+          gain.gain.exponentialRampToValueAtTime(0.08, now + offset + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + (idx === 1 ? 0.28 : 0.16));
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.32);
+        });
+      }
+    } catch {}
+    setTimeout(() => speakAlert(parts.join(' ')), 350);
+  }, [alarmsArmed, alarmMuted, id, state?.total_litres, state?.low_fuel, state?.device?.silo_litres]);
 
   const shellClass = [
     'w-shell',
@@ -830,6 +915,129 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     if (isPlane) return renderPlane();
     if (id === 'turnaround_time') return renderTurnaround();
     if (id === 'fuel_graph') return renderFuelGraph();
+    if (id === 'fuel_demo') {
+      const demo = state?.fuel_demo;
+      const modeVal = demo?.mode || 'off';
+      const total = state?.total_litres ?? null;
+      const maxGal = toGallons(3600);
+      const totalGal = total != null ? toGallons(total) : null;
+      const pct = total != null ? Math.round((total / 3600) * 100) : 0;
+      const isCrit = total != null && total <= 600;
+      const isLow = !!state?.low_fuel;
+      const statusCls = total == null ? '' : isCrit ? 'is-crit' : isLow ? 'is-low' : 'is-ok';
+      const runDemo = async (payload: Record<string, unknown>) => {
+        setWidgetBusy(true);
+        try {
+          await apiCall('/fuel-demo', 'POST', payload);
+          const next = await apiCall<AirportState>(`/state${testQuery}`);
+          setState(next);
+          setOutcome('');
+        } catch (err) {
+          setOutcome(err instanceof Error ? err.message : 'Request failed');
+        } finally {
+          setWidgetBusy(false);
+        }
+      };
+      const toggleAlarms = () => {
+        if (!alarmsArmed) {
+          setAlarmsArmed(true);
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Voice alerts enabled.');
+        } else if (!alarmMuted && isLow) {
+          setAlarmMuted(true);
+          try { window.speechSynthesis?.cancel(); } catch {}
+        } else {
+          setAlarmsArmed(false);
+          setAlarmMuted(false);
+          try { window.speechSynthesis?.cancel(); } catch {}
+        }
+      };
+      return (
+        <div className="fd-root">
+          {/* Hero Total Fuel Readout */}
+          <div className={`fd-hero ${statusCls}`}>
+            <div className="fd-hero-top">
+              <div>
+                <div className="fd-eyebrow">TOTAL FUEL CAPACITY</div>
+                <div className="fd-readout">
+                  <span className="fd-readout-val">{totalGal != null ? totalGal.toLocaleString('en-US') : '—'}</span>
+                  <span className="fd-readout-unit">{`/ ${maxGal.toLocaleString('en-US')} gal`}</span>
+                </div>
+              </div>
+              <div className="fd-hero-right">
+                <span className={`fd-pct ${statusCls}`}>{total != null ? `${pct}%` : '—'}</span>
+                <span className={`fd-state-pill ${statusCls}`}>
+                  {total == null ? 'WAIT' : isCrit ? 'BLOCKED' : isLow ? 'LOW' : modeVal.toUpperCase()}
+                </span>
+              </div>
+            </div>
+
+            <div className="fd-bar-wrap">
+              <div className="fd-bar-track">
+                <div className={`fd-bar-fill ${statusCls}`} style={{ width: `${pct}%` }} />
+              </div>
+            </div>
+          </div>
+
+          {isLow && (
+            <div className={`fd-alert ${isCrit ? 'is-crit' : 'is-warn'}`} role="alert">
+              <span className="fd-alert-dot" />
+              <span>
+                {isCrit
+                  ? 'Takeoff blocked · 667 gal limit reached — Refill tanks'
+                  : 'Low fuel warning · Below 1,667 gal — Refill tanks'}
+              </span>
+            </div>
+          )}
+
+          {/* Segmented Mode Control */}
+          <div className="fd-section">
+            <div className="fd-label">CONSUMPTION MODE</div>
+            <div className="fd-segmented" role="group" aria-label="Fuel consumption mode">
+              {(['off', 'timed', 'takeoff'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className={`fd-seg-btn${modeVal === m ? ' is-active' : ''}`}
+                  disabled={widgetBusy || !online || !!demo?.refill_locked}
+                  onClick={() => runDemo({ action: 'mode', mode: m })}
+                >
+                  {m === 'off' ? 'Off' : m === 'timed' ? 'Timed' : 'Takeoff'}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Sleek Action Controls */}
+          <div className="fd-actions">
+            <button
+              type="button"
+              className="fd-btn is-primary"
+              disabled={widgetBusy || !online || !demo?.can_refill}
+              onClick={() => runDemo({ action: 'refill' })}
+            >
+              <Icon name="droplet" />
+              <span>Refill All</span>
+            </button>
+            <button
+              type="button"
+              className={`fd-btn${demo?.auto_refill ? ' is-on-green' : ''}`}
+              disabled={widgetBusy || !online}
+              onClick={() => runDemo({ action: 'auto_refill', enabled: !demo?.auto_refill })}
+            >
+              <span className={`fd-dot${demo?.auto_refill ? ' is-green' : ''}`} />
+              <span>Auto Refill</span>
+            </button>
+          </div>
+
+          <div className="fd-footer">
+            <span className={`fd-footer-dot ${statusCls}`} />
+            <span>{demo?.detail || FUEL_PHASES[demo?.phase || 'idle'] || 'Manual fuel controls available'}</span>
+          </div>
+        </div>
+      );
+    }
     if (/^fuel_graph_[1-4]$/.test(id)) return renderFuelGraph(Number(id.slice(-1)) as 1 | 2 | 3 | 4);
     if (id === 'car_2' || id === 'person') {
       const pos = device?.[`${id}_position`];
@@ -920,15 +1128,156 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       );
     }
     if (id === 'fuel_alert') {
+      const total = state?.total_litres ?? null;
+      const totalGal = total != null ? toGallons(total) : null;
+      const silos = state?.device?.silo_litres || [];
+      const isCritTotal = total != null && total <= 600;
+      const isLowTotal = !!state?.low_fuel;
+      const emptyTanks = silos.map((v, i) => (v === 0 ? i + 1 : null)).filter((x): x is number => x != null);
+      const lowTanks = silos.map((v, i) => (v > 0 && v <= 300 ? i + 1 : null)).filter((x): x is number => x != null);
+      const stamp = new Date(nowMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+      const mailItems: Array<{
+        id: string;
+        type: 'CRITICAL' | 'WARNING' | 'INFO' | 'NORMAL';
+        unread: boolean;
+        title: string;
+        message: string;
+        time: string;
+        speech: string;
+      }> = [];
+
+      if (isCritTotal) {
+        mailItems.push({
+          id: 'crit-total',
+          type: 'CRITICAL',
+          unread: true,
+          title: 'Takeoff Blocked · Critical Fuel',
+          message: `Total fuel is ${totalGal?.toLocaleString('en-US')} gal (≤ 667 gal limit). Refill immediately.`,
+          time: stamp,
+          speech: `Critical fuel alert. Total fuel is ${totalGal?.toLocaleString('en-US')} gallons. Takeoff is blocked. Please refill immediately.`,
+        });
+      } else if (isLowTotal) {
+        mailItems.push({
+          id: 'warn-total',
+          type: 'WARNING',
+          unread: true,
+          title: 'Low Total Fuel Reserve',
+          message: `Total fuel is ${totalGal?.toLocaleString('en-US')} gal (≤ 1,667 gal reserve).`,
+          time: stamp,
+          speech: `Low fuel warning. Total fuel is ${totalGal?.toLocaleString('en-US')} gallons, below the 1,667 gallon reserve.`,
+        });
+      }
+      emptyTanks.forEach((t) =>
+        mailItems.push({
+          id: `empty-${t}`,
+          type: 'CRITICAL',
+          unread: true,
+          title: `Tank ${t} Empty`,
+          message: '0 / 1,000 gal remaining · Refill required.',
+          time: stamp,
+          speech: `Critical alert. Tank ${t} is empty. Please refill.`,
+        })
+      );
+      lowTanks.forEach((t) =>
+        mailItems.push({
+          id: `low-${t}`,
+          type: 'WARNING',
+          unread: true,
+          title: `Tank ${t} Low Level`,
+          message: `${formatGal(silos[t - 1])} / 1,000 gal remaining.`,
+          time: stamp,
+          speech: `Low fuel warning. Tank ${t} is running low at ${formatGal(silos[t - 1])}.`,
+        })
+      );
+
+      if (mailItems.length === 0) {
+        mailItems.push({
+          id: 'normal',
+          type: total == null ? 'INFO' : 'NORMAL',
+          unread: false,
+          title: total == null ? 'Waiting for Telemetry' : 'All Fuel Tanks Normal',
+          message: totalGal != null ? `${totalGal.toLocaleString('en-US')} / 4,000 gal available · No alerts.` : 'Connect ESP32 or enable Test Mode.',
+          time: stamp,
+          speech: totalGal != null ? `All fuel tanks normal. ${totalGal.toLocaleString('en-US')} gallons available.` : 'Waiting for telemetry.',
+        });
+      }
+
+      const unreadCount = mailItems.filter((m) => m.unread && !ackFuelIds[m.id]).length;
+
+      const acknowledgeItem = (itemId: string) => {
+        try { window.speechSynthesis?.cancel(); } catch {}
+        setAlarmMuted(true);
+        setAckFuelIds((prev) => ({ ...prev, [itemId]: true }));
+      };
+
+      const toggleAlarms = () => {
+        if (!alarmsArmed) {
+          setAlarmsArmed(true);
+          setAlarmMuted(false);
+          setAckFuelIds({});
+          lastAlarmKeyRef.current = '';
+          speakAlert('Voice alerts enabled.');
+        } else if (alarmMuted) {
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Voice alerts resumed.');
+        } else {
+          setAlarmsArmed(false);
+          setAlarmMuted(false);
+          try { window.speechSynthesis?.cancel(); } catch {}
+        }
+      };
+
       return (
-        <div className="sub-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div>
-            <div className="sub">THRESHOLD {formatGal(LOW_FUEL_LIMIT)}</div>
-            <div className="value">{state?.low_fuel == null ? 'UNKNOWN' : state.low_fuel ? 'LOW FUEL' : 'NORMAL'}</div>
+        <div className="mb-root">
+          <div className="mb-toolbar">
+            <span className={`mb-count${unreadCount > 0 ? ' is-unread' : ''}`}>
+              {unreadCount > 0 ? `${unreadCount} Active Alert${unreadCount > 1 ? 's' : ''}` : 'Inbox Clear'}
+            </span>
+            <button
+              type="button"
+              className={`mb-voice-btn${alarmsArmed && !alarmMuted ? ' is-on' : ''}`}
+              onClick={toggleAlarms}
+            >
+              <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
+              <span>{alarmsArmed ? (alarmMuted ? 'Muted · Resume' : 'Voice ON') : 'Voice Off'}</span>
+            </button>
           </div>
-          <span className={`hud-badge ${state?.low_fuel ? 'is-danger' : 'is-good'}`}>
-            {state?.low_fuel ? 'ALERT' : 'OK'}
-          </span>
+
+          <div className="mb-list" role="log" aria-live="polite">
+            {mailItems.map((item) => {
+              const isAck = !!ackFuelIds[item.id];
+              const cls = isAck
+                ? 'is-info'
+                : item.type === 'CRITICAL'
+                  ? 'is-crit'
+                  : item.type === 'WARNING'
+                    ? 'is-warn'
+                    : item.type === 'NORMAL'
+                      ? 'is-ok'
+                      : 'is-info';
+              return (
+                <button
+                  type="button"
+                  key={item.id}
+                  className={`mb-row ${cls}${item.unread && !isAck ? ' is-unread' : ''}${isAck ? ' is-ack' : ''}`}
+                  onClick={() => acknowledgeItem(item.id)}
+                  title="Click to stop voice alert & acknowledge"
+                >
+                  <span className={`mb-dot ${cls}`} />
+                  <div className="mb-body">
+                    <div className="mb-row-top">
+                      <span className={`mb-type ${cls}`}>{isAck ? 'ACK' : item.type}</span>
+                      <span className="mb-title">{item.title}</span>
+                      <span className="mb-time">{item.time}</span>
+                    </div>
+                    <div className="mb-msg">{item.message}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       );
     }

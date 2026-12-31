@@ -49,6 +49,7 @@ export const ICON_MAP: Record<string, string> = {
   person: 'person',
   refuel: 'fuel_total',
   fuel_graph: 'fuel_graph',
+  fuel_demo: 'fuel_consumption',
   fuel_graph_1: 'fuel_graph',
   fuel_graph_2: 'fuel_graph',
   fuel_graph_3: 'fuel_graph',

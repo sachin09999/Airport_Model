@@ -206,6 +206,7 @@ export const WIDGETS: Record<string, string> = {
   person: 'Person',
   turnaround_time: 'Aircraft turnaround',
   fuel_graph: 'Fuel remaining history',
+  fuel_demo: 'Fuel Simulator',
   fuel_graph_1: 'Tank 1 · Fuel History',
   fuel_graph_2: 'Tank 2 · Fuel History',
   fuel_graph_3: 'Tank 3 · Fuel History',
