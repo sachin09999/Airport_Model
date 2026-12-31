@@ -2398,3 +2398,26 @@
   padding: 7px 8px;
   font-size: 11px;
 }
+
+/* True transparent glass mode when ?transparent=true is passed */
+html:has(.w-shell.transparent),
+body:has(.w-shell.transparent) {
+  background: transparent !important;
+}
+.w-shell.transparent {
+  background: transparent !important;
+  padding: 2px !important;
+}
+.w-shell.transparent .card {
+  background: rgba(8, 13, 20, 0.38) !important;
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+.w-shell.transparent .sub-tile,
+.w-shell.transparent .fd-hero,
+.w-shell.transparent .mb-list {
+  background: rgba(8, 13, 20, 0.28) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
