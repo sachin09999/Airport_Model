@@ -2421,3 +2421,125 @@ body:has(.w-shell.transparent) {
   background: rgba(8, 13, 20, 0.28) !important;
   border-color: rgba(255, 255, 255, 0.14) !important;
 }
+
+
+/* ===== Large-Screen High-Contrast Fuel Simulator (fd-xl) ===== */
+.fd-xl {
+  gap: 12px !important;
+}
+.fd-xl .fd-hero {
+  background: rgba(6, 10, 16, 0.62) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  padding: 14px 18px !important;
+  border-radius: 14px !important;
+}
+.fd-xl .fd-hero-top {
+  align-items: center !important;
+}
+.fd-xl .fd-readout-val {
+  font-size: 40px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.02em;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+.fd-xl .fd-readout-unit {
+  font-size: 20px !important;
+  font-weight: 800 !important;
+  color: #e2e8f0 !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+}
+.fd-xl .fd-pct {
+  font-size: 32px !important;
+  font-weight: 900 !important;
+  color: #4ade80 !important;
+  text-shadow: 0 0 14px rgba(74, 222, 128, 0.55), 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.fd-xl .fd-pct.is-low {
+  color: #fb923c !important;
+  text-shadow: 0 0 14px rgba(251, 146, 60, 0.6), 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.fd-xl .fd-pct.is-crit {
+  color: #f87171 !important;
+  text-shadow: 0 0 14px rgba(248, 113, 113, 0.65), 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+.fd-xl .fd-bar-wrap {
+  margin-top: 12px !important;
+}
+.fd-xl .fd-bar-track {
+  height: 14px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+.fd-xl .fd-alert {
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.05em;
+  padding: 10px 14px !important;
+  justify-content: center;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.fd-xl .fd-segmented {
+  background: rgba(6, 10, 16, 0.68) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  padding: 5px !important;
+  gap: 6px !important;
+}
+.fd-xl .fd-seg-btn {
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.06em !important;
+  padding: 11px 10px !important;
+  color: #f8fafc !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+.fd-xl .fd-seg-btn:disabled:not(.is-active) {
+  opacity: 0.78 !important;
+  color: #e2e8f0 !important;
+}
+.fd-xl .fd-seg-btn.is-active {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+  border-color: #fde68a !important;
+  color: #0b1117 !important;
+  text-shadow: none !important;
+  box-shadow: 0 0 18px rgba(251, 191, 36, 0.5) !important;
+  opacity: 1 !important;
+}
+.fd-xl .fd-btn {
+  font-size: 16px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em;
+  padding: 12px 12px !important;
+  background: rgba(6, 10, 16, 0.7) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.35) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75);
+}
+.fd-xl .fd-btn .ui-icon {
+  width: 18px !important;
+  height: 18px !important;
+}
+.fd-xl .fd-btn.is-primary {
+  background: rgba(16, 62, 34, 0.78) !important;
+  border-color: #4ade80 !important;
+  color: #86efac !important;
+}
+.fd-xl .fd-btn.is-on-green {
+  background: #22c55e !important;
+  border-color: #86efac !important;
+  color: #052e16 !important;
+  text-shadow: none !important;
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.45) !important;
+}
+.fd-xl .fd-btn:disabled {
+  opacity: 0.72 !important;
+}
+.fd-xl .fd-dot {
+  width: 9px !important;
+  height: 9px !important;
+  background: #cbd5e1 !important;
+}
+.fd-xl .fd-dot.is-green {
+  background: #052e16 !important;
+  box-shadow: none !important;
+}

@@ -954,23 +954,14 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
         }
       };
       return (
-        <div className="fd-root">
-          {/* Hero Total Fuel Readout */}
+        <div className="fd-root fd-xl">
           <div className={`fd-hero ${statusCls}`}>
             <div className="fd-hero-top">
-              <div>
-                <div className="fd-eyebrow">TOTAL FUEL CAPACITY</div>
-                <div className="fd-readout">
-                  <span className="fd-readout-val">{totalGal != null ? totalGal.toLocaleString('en-US') : '—'}</span>
-                  <span className="fd-readout-unit">{`/ ${maxGal.toLocaleString('en-US')} gal`}</span>
-                </div>
+              <div className="fd-readout">
+                <span className="fd-readout-val">{totalGal != null ? totalGal.toLocaleString('en-US') : '—'}</span>
+                <span className="fd-readout-unit">gal</span>
               </div>
-              <div className="fd-hero-right">
-                <span className={`fd-pct ${statusCls}`}>{total != null ? `${pct}%` : '—'}</span>
-                <span className={`fd-state-pill ${statusCls}`}>
-                  {total == null ? 'WAIT' : isCrit ? 'BLOCKED' : isLow ? 'LOW' : modeVal.toUpperCase()}
-                </span>
-              </div>
+              <span className={`fd-pct ${statusCls}`}>{total != null ? `${pct}%` : '—'}</span>
             </div>
 
             <div className="fd-bar-wrap">
@@ -983,33 +974,24 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           {isLow && (
             <div className={`fd-alert ${isCrit ? 'is-crit' : 'is-warn'}`} role="alert">
               <span className="fd-alert-dot" />
-              <span>
-                {isCrit
-                  ? 'Takeoff blocked · 667 gal limit reached — Refill tanks'
-                  : 'Low fuel warning · Below 1,667 gal — Refill tanks'}
-              </span>
+              <span>{isCrit ? 'TAKEOFF BLOCKED · REFILL TANKS' : 'LOW FUEL · REFILL TANKS'}</span>
             </div>
           )}
 
-          {/* Segmented Mode Control */}
-          <div className="fd-section">
-            <div className="fd-label">CONSUMPTION MODE</div>
-            <div className="fd-segmented" role="group" aria-label="Fuel consumption mode">
-              {(['off', 'timed', 'takeoff'] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={`fd-seg-btn${modeVal === m ? ' is-active' : ''}`}
-                  disabled={widgetBusy || !online || !!demo?.refill_locked}
-                  onClick={() => runDemo({ action: 'mode', mode: m })}
-                >
-                  {m === 'off' ? 'Off' : m === 'timed' ? 'Timed' : 'Takeoff'}
-                </button>
-              ))}
-            </div>
+          <div className="fd-segmented" role="group" aria-label="Fuel consumption mode">
+            {(['off', 'timed', 'takeoff'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`fd-seg-btn${modeVal === m ? ' is-active' : ''}`}
+                disabled={widgetBusy || !online || !!demo?.refill_locked}
+                onClick={() => runDemo({ action: 'mode', mode: m })}
+              >
+                {m === 'off' ? 'OFF' : m === 'timed' ? 'TIMED' : 'TAKEOFF'}
+              </button>
+            ))}
           </div>
 
-          {/* Sleek Action Controls */}
           <div className="fd-actions">
             <button
               type="button"
@@ -1018,7 +1000,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               onClick={() => runDemo({ action: 'refill' })}
             >
               <Icon name="droplet" />
-              <span>Refill All</span>
+              <span>REFILL ALL</span>
             </button>
             <button
               type="button"
@@ -1027,13 +1009,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               onClick={() => runDemo({ action: 'auto_refill', enabled: !demo?.auto_refill })}
             >
               <span className={`fd-dot${demo?.auto_refill ? ' is-green' : ''}`} />
-              <span>Auto Refill</span>
+              <span>{demo?.auto_refill ? 'AUTO: ON' : 'AUTO REFILL'}</span>
             </button>
-          </div>
-
-          <div className="fd-footer">
-            <span className={`fd-footer-dot ${statusCls}`} />
-            <span>{demo?.detail || FUEL_PHASES[demo?.phase || 'idle'] || 'Manual fuel controls available'}</span>
           </div>
         </div>
       );
