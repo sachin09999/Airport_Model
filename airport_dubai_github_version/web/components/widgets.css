@@ -2543,3 +2543,185 @@ body:has(.w-shell.transparent) {
   background: #052e16 !important;
   box-shadow: none !important;
 }
+
+
+/* ===== Unauthorized Flight Detection — High-Contrast + Mailbox (ua-*) ===== */
+.card:has(.ua-root) {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  background: rgba(6, 11, 17, 0.76) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+}
+.ua-root {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ua-hero {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(74, 222, 128, 0.48);
+  background: rgba(8, 22, 16, 0.82);
+}
+.ua-hero.is-alert {
+  border-color: rgba(248, 113, 113, 0.8);
+  background: rgba(58, 14, 18, 0.86);
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.28);
+}
+.ua-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(74, 222, 128, 0.6);
+  background: rgba(74, 222, 128, 0.16);
+  color: #4ade80;
+}
+.ua-icon .ui-icon { width: 22px; height: 22px; }
+.ua-icon.is-alert {
+  border-color: rgba(248, 113, 113, 0.85);
+  background: rgba(248, 113, 113, 0.22);
+  color: #f87171;
+  animation: faPulse 1.2s ease-in-out infinite;
+}
+.ua-hero-copy { flex: 1; min-width: 0; }
+.ua-hero-title {
+  font-size: 20px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.ua-hero-sub {
+  font-size: 12px;
+  font-weight: 600;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.ua-badge {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  padding: 5px 12px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+.ua-badge.is-safe {
+  border: 1.5px solid #4ade80;
+  background: rgba(74, 222, 128, 0.18);
+  color: #86efac;
+}
+.ua-badge.is-alert {
+  border: 1.5px solid #f87171;
+  background: rgba(239, 68, 68, 0.28);
+  color: #fecaca;
+}
+.ua-stands {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.ua-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(8, 14, 22, 0.78);
+  border: 1.5px solid rgba(74, 222, 128, 0.35);
+}
+.ua-chip.is-alert {
+  background: rgba(68, 28, 10, 0.85);
+  border-color: #fb923c;
+  box-shadow: 0 0 14px rgba(251, 146, 60, 0.25);
+}
+.ua-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 8px #4ade80;
+  flex-shrink: 0;
+}
+.ua-dot.is-alert {
+  background: #fb923c;
+  box-shadow: 0 0 10px #fb923c;
+}
+.ua-chip-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f8fafc;
+  flex: 1;
+}
+.ua-chip-state {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #4ade80;
+}
+.ua-chip.is-alert .ua-chip-state {
+  color: #fdba74;
+}
+.ua-mail {
+  background: rgba(6, 11, 17, 0.82) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+}
+.ua-mail-row {
+  align-items: center !important;
+  cursor: default !important;
+}
+.ua-ack-btn {
+  appearance: none;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1.5px solid #f87171;
+  background: rgba(239, 68, 68, 0.22);
+  color: #fecaca;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 140ms ease;
+}
+.ua-ack-btn:hover:not(:disabled) {
+  background: #ef4444;
+  color: #ffffff;
+}
+.ua-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.ua-sim-btn {
+  appearance: none;
+  padding: 9px 16px;
+  border-radius: 10px;
+  border: 1.5px solid #86efac;
+  background: linear-gradient(135deg, #22c55e, #4ade80);
+  color: #052e16;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 14px rgba(74, 222, 128, 0.3);
+  transition: all 150ms ease;
+}
+.ua-sim-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.ua-sim-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

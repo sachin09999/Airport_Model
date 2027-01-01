@@ -118,7 +118,25 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   };
 
   useEffect(() => {
-    if (!alarmsArmed || alarmMuted || id !== 'fuel_alert') return;
+    if (!alarmsArmed || alarmMuted) return;
+    if (id === 'unauthorized_alert') {
+      const unack = (state?.terminal_monitor?.alerts || []).filter((a) => !a.acknowledged);
+      if (unack.length === 0) {
+        if (lastAlarmKeyRef.current && lastAlarmKeyRef.current.startsWith('unauth-')) {
+          lastAlarmKeyRef.current = 'unauth-clear';
+          speakAlert('All stands authorized. Alert cleared.');
+        }
+        return;
+      }
+      const key = `unauth-${unack.map((a) => a.id).join(',')}`;
+      if (lastAlarmKeyRef.current === key) return;
+      lastAlarmKeyRef.current = key;
+      const latest = unack[0];
+      const ac = latest.aircraft.replace('_', ' ');
+      speakAlert(`Security alert. Unauthorized movement detected on ${ac} at ${latest.terminal}.`);
+      return;
+    }
+    if (id !== 'fuel_alert') return;
     const total = state?.total_litres;
     if (total == null) return;
     const silos = state?.device?.silo_litres || [];
@@ -1397,78 +1415,122 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       const alertCount = unack.length;
       const p1Alert = unack.some((a) => a.aircraft === 'airplane_001');
       const p2Alert = unack.some((a) => a.aircraft === 'airplane_002');
+      const toggleVoice = () => {
+        if (!alarmsArmed) {
+          setAlarmsArmed(true);
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Security voice alerts enabled.');
+        } else if (alarmMuted) {
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Security voice alerts resumed.');
+        } else {
+          setAlarmsArmed(false);
+          setAlarmMuted(false);
+          try { window.speechSynthesis?.cancel(); } catch {}
+        }
+      };
+      const ackAlert = async (alertId: number) => {
+        try { window.speechSynthesis?.cancel(); } catch {}
+        setAckBusy((m) => ({ ...m, [alertId]: true }));
+        try {
+          await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'acknowledge', id: alertId });
+          const next = await apiCall<AirportState>(`/state${testQuery}`);
+          setState(next);
+        } catch {} finally {
+          setAckBusy((m) => ({ ...m, [alertId]: false }));
+        }
+      };
       return (
-        <div className="sw-wrap">
-          <div className={`sw-exec-hero${alertCount > 0 ? ' is-alert' : ' is-safe'}`}>
-            <div className="sw-exec-hero-left">
-              <svg className={`sw-exec-icon${alertCount > 0 ? ' is-alert' : ''}`} viewBox="0 0 64 64" aria-hidden="true">
-                <circle className="sw-spin" cx="32" cy="32" r="27" fill="none" stroke="currentColor" strokeOpacity="0.28" strokeWidth="2" strokeDasharray="6 6" />
-                {alertCount > 0 ? (
-                  <>
-                    <path d="M32 14 L50 46 H14 Z" fill="rgba(239,68,68,0.2)" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-                    <path d="M32 25 V35" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
-                    <circle cx="32" cy="41" r="2.2" fill="currentColor" />
-                  </>
-                ) : (
-                  <>
-                    <path d="M32 13 L48 19 V32 C48 42 40 49 32 52 C24 49 16 42 16 32 V19 Z" fill="rgba(var(--ui-accent-rgb, 74, 222, 128), 0.16)" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" />
-                    <path d="M24 32 L30 38 L41 26" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                  </>
-                )}
-              </svg>
-              <div>
-                <div className="sw-exec-title">
-                  {alertCount > 0 ? `${alertCount} Unauthorized Movement${alertCount > 1 ? 's' : ''}` : 'All Stands Authorized'}
-                </div>
+        <div className="ua-root">
+          <div className={`ua-hero${alertCount > 0 ? ' is-alert' : ' is-safe'}`}>
+            <div className={`ua-icon${alertCount > 0 ? ' is-alert' : ''}`}>
+              <Icon name={alertCount > 0 ? 'alert' : 'check'} />
+            </div>
+            <div className="ua-hero-copy">
+              <div className="ua-hero-title">
+                {alertCount > 0 ? `${alertCount} Unauthorized Movement${alertCount > 1 ? 's' : ''}` : 'All Stands Authorized'}
+              </div>
+              <div className="ua-hero-sub">
+                {alertCount > 0 ? 'Security breach detected — Acknowledge below' : 'Monitoring Terminal 1 & Terminal 4'}
               </div>
             </div>
-            <span className={`hud-badge ${alertCount > 0 ? 'is-danger' : 'is-good'}`}>
+            <span className={`ua-badge${alertCount > 0 ? ' is-alert' : ' is-safe'}`}>
               {alertCount > 0 ? 'LOCKED' : 'CLEAR'}
             </span>
           </div>
 
-          <div className="sw-stand-strip">
+          <div className="ua-stands">
             {([
               { id: 'airplane_001', label: 'AIRCRAFT 001', alert: p1Alert },
               { id: 'airplane_002', label: 'AIRCRAFT 002', alert: p2Alert },
             ] as const).map((ac) => (
-              <div className={`sw-stand-chip${ac.alert ? ' is-alert' : ''}`} key={ac.id}>
-                <span className={`sw-dot${ac.alert ? ' is-alert' : ''}`} />
-                <span className="sw-stand-name">{ac.label}</span>
-                <span className="sw-stand-state">{ac.alert ? 'UNAUTH' : 'VERIFIED'}</span>
+              <div className={`ua-chip${ac.alert ? ' is-alert' : ''}`} key={ac.id}>
+                <span className={`ua-dot${ac.alert ? ' is-alert' : ''}`} />
+                <span className="ua-chip-name">{ac.label}</span>
+                <span className="ua-chip-state">{ac.alert ? 'UNAUTH' : 'VERIFIED'}</span>
               </div>
             ))}
           </div>
 
-          {alertCount > 0 && (
-            <div className="sw-log-list">
-              {unack.map((a) => (
-                <div className="sw-alert-box" key={a.id}>
-                  <div className="sw-alert-title">{`${a.aircraft.replace('_', ' ').toUpperCase()} · ${a.terminal}`}</div>
-                  <button
-                    type="button"
-                    className="sw-btn"
-                    disabled={!!ackBusy[a.id]}
-                    onClick={async () => {
-                      setAckBusy((m) => ({ ...m, [a.id]: true }));
-                      try {
-                        await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'acknowledge', id: a.id });
-                        const next = await apiCall<AirportState>(`/state${testQuery}`);
-                        setState(next);
-                      } catch {} finally { setAckBusy((m) => ({ ...m, [a.id]: false })); }
-                    }}
-                  >
-                    Acknowledge
-                  </button>
+          <div className="mb-list ua-mail" role="log" aria-live="polite">
+            {alertCount > 0 ? (
+              unack.map((a) => {
+                const stamp = a.started
+                  ? new Date(a.started * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })
+                  : '--:--';
+                return (
+                  <div className="mb-row is-crit is-unread ua-mail-row" key={a.id}>
+                    <span className="mb-dot is-crit" />
+                    <div className="mb-body">
+                      <div className="mb-row-top">
+                        <span className="mb-type is-crit">BREACH</span>
+                        <span className="mb-title">{`${a.aircraft.replace('_', ' ').toUpperCase()} · ${a.terminal}`}</span>
+                        <span className="mb-time">{stamp}</span>
+                      </div>
+                      <div className="mb-msg">Unauthorized movement detected without clearance.</div>
+                    </div>
+                    <button
+                      type="button"
+                      className="ua-ack-btn"
+                      disabled={!!ackBusy[a.id]}
+                      onClick={() => ackAlert(a.id)}
+                    >
+                      {ackBusy[a.id] ? '…' : 'ACK'}
+                    </button>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="mb-row is-ok ua-mail-row">
+                <span className="mb-dot is-ok" />
+                <div className="mb-body">
+                  <div className="mb-row-top">
+                    <span className="mb-type is-ok">CLEAR</span>
+                    <span className="mb-title">No Unauthorized Movements</span>
+                    <span className="mb-time">
+                      {new Date(nowMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                    </span>
+                  </div>
+                  <div className="mb-msg">Both stands verified · Ready to detect breaches.</div>
                 </div>
-              ))}
-            </div>
-          )}
+              </div>
+            )}
+          </div>
 
-          <div className="sw-action-row sw-foot-row" style={{ justifyContent: 'flex-end' }}>
+          <div className="ua-footer">
             <button
               type="button"
-              className="sw-btn"
+              className={`mb-voice-btn${alarmsArmed && !alarmMuted ? ' is-on' : ''}`}
+              onClick={toggleVoice}
+            >
+              <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
+              <span>{alarmsArmed ? (alarmMuted ? 'Muted' : 'Voice ON') : 'Voice Off'}</span>
+            </button>
+            <button
+              type="button"
+              className="ua-sim-btn"
               disabled={widgetBusy || !online}
               onClick={async () => {
                 setWidgetBusy(true);
