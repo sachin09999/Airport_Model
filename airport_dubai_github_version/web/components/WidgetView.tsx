@@ -103,6 +103,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [alarmMuted, setAlarmMuted] = useState(false);
   const [ackFuelIds, setAckFuelIds] = useState<Record<string, boolean>>({});
   const [selectedUnauthId, setSelectedUnauthId] = useState<number | null>(null);
+  const [selectedRunwayId, setSelectedRunwayId] = useState<string | null>(null);
+  const [ackRunwayIds, setAckRunwayIds] = useState<Record<string, boolean>>({});
   const alarmCtxRef = React.useRef<AudioContext | null>(null);
   const lastAlarmKeyRef = React.useRef('');
 
@@ -135,6 +137,20 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       const latest = unack[0];
       const ac = latest.aircraft.replace('_', ' ');
       speakAlert(`Security alert. Unauthorized movement detected on ${ac} at ${latest.terminal}.`);
+      return;
+    }
+    if (id === 'runway_monitor') {
+      const obs = state?.runway === 'obstructed';
+      const carOn = state?.device?.car_position === 'on_runway';
+      if (obs || carOn) {
+        const key = `rwy-obs-${carOn ? 'car' : 'cam'}`;
+        if (lastAlarmKeyRef.current === key) return;
+        lastAlarmKeyRef.current = key;
+        speakAlert('Warning. Runway obstruction detected on Runway 07 25. Takeoff is blocked.');
+      } else if (lastAlarmKeyRef.current && lastAlarmKeyRef.current.startsWith('rwy-obs-')) {
+        lastAlarmKeyRef.current = 'rwy-clear';
+        speakAlert('Runway is now clear. Takeoff permitted.');
+      }
       return;
     }
     if (id !== 'fuel_alert') return;
@@ -231,7 +247,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       const start = Date.now();
       try {
         const needHist =
-          ['fuel_consumption', 'turnaround_time', 'fuel_graph', 'aircraft_movements', 'event_log'].includes(id) &&
+          ['fuel_consumption', 'turnaround_time', 'fuel_graph', 'aircraft_movements', 'event_log', 'runway_monitor'].includes(id) &&
           Date.now() - lastHistoryAt >= 2000;
         const [nextState, nextHist] = await Promise.all([
           apiCall<AirportState>(`/state${testQuery}`),
@@ -1070,39 +1086,30 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       );
     }
     if (id === 'car' || id === 'car_position') {
-      const carOn = device?.car_position == null ? null : device.car_position === 'on_runway';
+      const carPos = device?.car_position;
+      const carOn = carPos === 'on_runway';
+      const isOff = carPos === 'off_runway';
       return (
-        <>
-          <div className="sub-tile" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-            <div>
-              <div className="sub">SERVICE VEHICLE</div>
-              <div className="value">{carOn == null ? 'UNKNOWN' : carOn ? 'ON RUNWAY' : 'OFF RUNWAY'}</div>
+        <div className="rc-root">
+          <div className={`rc-status${carOn ? ' is-on' : isOff ? ' is-off' : ''}`}>
+            <span className={`rc-dot${carOn ? ' is-on' : isOff ? ' is-off' : ''}`} />
+            <div className="rc-status-copy">
+              <div className="rc-state">{carPos == null ? 'WAITING' : carOn ? 'ON RUNWAY' : 'OFF RUNWAY'}</div>
+              <div className="rc-sub">{carOn ? 'TAKEOFF BLOCKED · RWY 07/25' : isOff ? 'RUNWAY CLEAR · RWY 07/25' : 'AWAITING ESP32'}</div>
             </div>
-            <span className={`hud-badge ${carOn == null ? '' : carOn ? 'is-danger' : 'is-good'}`}>
-              {carOn == null ? 'N/A' : carOn ? 'ALERT' : 'SAFE'}
-            </span>
           </div>
           {hasControls && (
-            <div className="controls controls-binary">
-              <button
-                type="button"
-                className={`action-button btn-stop${carOn === true ? ' active' : ''}`}
-                disabled={!online || !!pending || carOn === true}
-                onClick={() => sendCommand({ action: 'set_car_position', position: 'on_runway' })}
-              >
-                <Icon name="car_on" /> On runway
-              </button>
-              <button
-                type="button"
-                className={`action-button${carOn === false ? ' active' : ''}`}
-                disabled={!online || !!pending || carOn === false}
-                onClick={() => sendCommand({ action: 'set_car_position', position: 'off_runway' })}
-              >
-                <Icon name="car_off" /> Off runway
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`rm-btn${carOn ? ' is-clear' : ' is-danger'}`}
+              disabled={!online || !!pending || carPos == null}
+              onClick={() => sendCommand({ action: 'set_car_position', position: carOn ? 'off_runway' : 'on_runway' })}
+            >
+              <Icon name={carOn ? 'car_off' : 'car_on'} />
+              <span>{carOn ? 'CLEAR RUNWAY' : 'MOVE CAR ONTO RUNWAY'}</span>
+            </button>
           )}
-        </>
+        </div>
       );
     }
     if (id === 'total_fuel') {
@@ -1573,83 +1580,184 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     }
 
     if (id === 'runway_monitor') {
-      const carPos = state?.device?.car_position;
-      const car2Pos = state?.device?.car_2_position;
-      const personPos = state?.device?.person_position;
-      const carOn = carPos === 'on_runway';
-      const car2On = car2Pos === 'on_runway';
-      const personOn = personPos === 'on_runway';
+      const carOn = state?.device?.car_position === 'on_runway';
+      const car2On = state?.device?.car_2_position === 'on_runway';
+      const personOn = state?.device?.person_position === 'on_runway';
       const obs = state?.runway === 'obstructed';
       const clr = state?.runway === 'clear';
-      const tone = obs ? 'is-obs' : clr ? 'is-clr' : 'is-wait';
+      const nowStamp = new Date(nowMs).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+
+      type RwyMsg = { id: string; level: 'BLOCKED' | 'WARN' | 'CLEAR' | 'ACK'; title: string; msg: string; time: string; unread: boolean };
+      const liveMsgs: RwyMsg[] = [];
+      if (obs || carOn) {
+        const mid = 'live-car';
+        const isAck = !!ackRunwayIds[mid];
+        liveMsgs.push({
+          id: mid,
+          level: isAck ? 'ACK' : 'BLOCKED',
+          title: carOn ? 'VEHICLE ON RUNWAY' : 'RUNWAY OBSTRUCTED',
+          msg: isAck ? 'Acknowledged obstruction · RWY 07/25' : 'Takeoff blocked — click to review & acknowledge',
+          time: nowStamp,
+          unread: !isAck,
+        });
+      }
+      if (car2On) {
+        const mid = 'live-car2';
+        const isAck = !!ackRunwayIds[mid];
+        liveMsgs.push({
+          id: mid,
+          level: isAck ? 'ACK' : 'WARN',
+          title: 'CAR 2 ON RUNWAY',
+          msg: isAck ? 'Acknowledged auxiliary vehicle · RWY 07/25' : 'Auxiliary vehicle detected — click to acknowledge',
+          time: nowStamp,
+          unread: !isAck,
+        });
+      }
+      if (personOn) {
+        const mid = 'live-person';
+        const isAck = !!ackRunwayIds[mid];
+        liveMsgs.push({
+          id: mid,
+          level: isAck ? 'ACK' : 'WARN',
+          title: 'PERSON ON RUNWAY',
+          msg: isAck ? 'Acknowledged person alert · RWY 07/25' : 'Person detected on runway — click to acknowledge',
+          time: nowStamp,
+          unread: !isAck,
+        });
+      }
+
+      const histMsgs: RwyMsg[] = history
+        .filter((e) => e.category === 'runway')
+        .slice(0, 8)
+        .map((e, i) => {
+          const isObs = e.type === 'obstructed';
+          const hid = `hist-${e.id || i}`;
+          return {
+            id: hid,
+            level: isObs ? 'ACK' : 'CLEAR',
+            title: isObs ? 'Runway Obstruction (Past)' : 'Runway Cleared',
+            msg: isObs ? 'Previous obstruction event logged.' : 'Safe for takeoff & landing · RWY 07/25',
+            time: new Date(e.timestamp).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+            unread: false,
+          };
+        });
+
+      const allMsgs: RwyMsg[] = [...liveMsgs, ...histMsgs];
+      if (allMsgs.length === 0) {
+        allMsgs.push({
+          id: 'default-clear',
+          level: clr ? 'CLEAR' : 'ACK',
+          title: clr ? 'Runway Clear' : 'Awaiting Runway Status',
+          msg: clr ? 'No obstructions detected · RWY 07/25' : 'Connect camera/ESP32 or enable Test Mode.',
+          time: nowStamp,
+          unread: false,
+        });
+      }
+
+      const unreadCount = liveMsgs.filter((m) => m.unread).length;
+      const selectedMsg = selectedRunwayId ? allMsgs.find((m) => m.id === selectedRunwayId) || null : null;
+
+      const toggleVoice = () => {
+        if (!alarmsArmed) {
+          setAlarmsArmed(true);
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Runway voice alerts enabled.');
+        } else if (alarmMuted) {
+          setAlarmMuted(false);
+          lastAlarmKeyRef.current = '';
+          speakAlert('Runway voice alerts resumed.');
+        } else {
+          setAlarmsArmed(false);
+          setAlarmMuted(false);
+          try { window.speechSynthesis?.cancel(); } catch {}
+        }
+      };
 
       return (
-        <div className="rm-root">
-          <div className={`rm-hero ${tone}`}>
-            <div className="rm-hero-left">
-              <span className={`rm-dot ${tone}`} />
-              <div>
-                <div className="rm-status">
-                  {obs ? 'OBSTRUCTED' : clr ? 'RUNWAY CLEAR' : 'WAITING'}
-                </div>
-                <div className="rm-sub">
-                  {obs ? 'TAKEOFF BLOCKED · RWY 07/25' : clr ? 'SAFE FOR OPERATIONS · RWY 07/25' : 'AWAITING CAMERA · RWY 07/25'}
-                </div>
+        <div className="ua-root">
+          <div className="ua-topbar">
+            <span className={`ua-count${unreadCount > 0 ? ' is-alert' : ''}`}>
+              {unreadCount > 0 ? `${unreadCount} Blocked` : clr ? 'Runway Clear' : 'Monitoring'}
+            </span>
+            <div className="ua-topbar-actions">
+              <button
+                type="button"
+                className={`mb-voice-btn${alarmsArmed && !alarmMuted ? ' is-on' : ''}`}
+                onClick={toggleVoice}
+              >
+                <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
+                <span>{alarmsArmed ? (alarmMuted ? 'Muted' : 'Voice ON') : 'Voice Off'}</span>
+              </button>
+            </div>
+          </div>
+
+          {selectedMsg ? (
+            <div className="ua-detail" role="dialog" aria-modal="false">
+              <div className="ua-modal-head">
+                <span className={`mb-type${selectedMsg.level === 'BLOCKED' ? ' is-crit' : selectedMsg.level === 'WARN' ? ' is-warn' : selectedMsg.level === 'CLEAR' ? ' is-ok' : ' is-info'}`}>
+                  {selectedMsg.level}
+                </span>
+                <button type="button" className="ua-close-x" onClick={() => setSelectedRunwayId(null)} aria-label="Close">
+                  ×
+                </button>
+              </div>
+              <div className="ua-modal-title">{selectedMsg.title}</div>
+              <div className="ua-modal-meta"><span>RWY 07/25</span><span>·</span><span>{selectedMsg.time}</span></div>
+              <p className="ua-modal-desc">
+                {selectedMsg.unread
+                  ? 'Obstruction detected on active runway. Acknowledge to stop the voice alert.'
+                  : selectedMsg.msg}
+              </p>
+              <div className="ua-modal-actions">
+                <button type="button" className="ua-btn-ghost" onClick={() => setSelectedRunwayId(null)}>
+                  ← Back
+                </button>
+                {selectedMsg.unread && (
+                  <button
+                    type="button"
+                    className="ua-btn-ack"
+                    onClick={() => {
+                      try { window.speechSynthesis?.cancel(); } catch {}
+                      setAckRunwayIds((prev) => ({ ...prev, [selectedMsg.id]: true }));
+                      setSelectedRunwayId(null);
+                    }}
+                  >
+                    Acknowledge
+                  </button>
+                )}
               </div>
             </div>
-            <span className={`rm-pill ${tone}`}>
-              {obs ? 'NO TAKEOFF' : clr ? 'PERMITTED' : 'HOLD'}
-            </span>
-          </div>
-
-          <div className="rm-strip">
-            <span className="rm-rwy-tag">07</span>
-            <div className={`rm-rwy-line ${tone}`}>
-              {(carOn || car2On || personOn) ? (
-                <div className="rm-markers">
-                  {carOn && <span className="rm-marker is-red">CAR</span>}
-                  {car2On && <span className="rm-marker is-amber">CAR 2</span>}
-                  {personOn && <span className="rm-marker is-amber">PERSON</span>}
-                </div>
-              ) : (
-                <div className="rm-dash" />
-              )}
+          ) : (
+            <div className="mb-list ua-mail" role="log" aria-live="polite">
+              {allMsgs.slice(0, 8).map((m) => {
+                const isFlash = m.unread && m.level === 'BLOCKED';
+                const isWarn = m.unread && m.level === 'WARN';
+                const cls = isFlash ? 'is-crit' : isWarn ? 'is-warn' : m.level === 'CLEAR' ? 'is-ok' : 'is-info';
+                return (
+                  <button
+                    type="button"
+                    key={m.id}
+                    className={`mb-row ua-item ${cls}${isFlash ? ' is-unread ua-flash' : m.unread ? ' is-unread' : m.level === 'ACK' ? ' is-ack' : ''}`}
+                    onClick={() => {
+                      try { window.speechSynthesis?.cancel(); } catch {}
+                      setSelectedRunwayId(m.id);
+                    }}
+                  >
+                    <span className={`mb-dot ${cls}${isFlash ? ' ua-dot-flash' : ''}`} />
+                    <div className="mb-body">
+                      <div className="mb-row-top">
+                        <span className={`mb-type ${cls}`}>{m.level}</span>
+                        <span className="mb-title">{m.title}</span>
+                        <span className="mb-time">{m.time}</span>
+                      </div>
+                      <div className="mb-msg">{m.msg}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
-            <span className="rm-rwy-tag">25</span>
-          </div>
-
-          <div className="rm-chips">
-            <div className={`rm-chip${carOn ? ' is-red' : carPos === 'off_runway' ? ' is-ok' : ''}`}>
-              <Icon name="car" />
-              <span className="rm-chip-name">CAR</span>
-              <span className="rm-chip-val">{carPos == null ? '—' : carOn ? 'ON' : 'OFF'}</span>
-            </div>
-            <div className={`rm-chip${car2On ? ' is-amber' : car2Pos === 'off_runway' ? ' is-ok' : ''}`}>
-              <Icon name="car" />
-              <span className="rm-chip-name">CAR 2</span>
-              <span className="rm-chip-val">{car2Pos == null ? '—' : car2On ? 'ON' : 'OFF'}</span>
-            </div>
-            <div className={`rm-chip${personOn ? ' is-amber' : personPos === 'off_runway' ? ' is-ok' : ''}`}>
-              <Icon name="person" />
-              <span className="rm-chip-name">PERSON</span>
-              <span className="rm-chip-val">{personPos == null ? '—' : personOn ? 'ON' : 'OFF'}</span>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            className={`rm-btn${carOn ? ' is-clear' : ' is-danger'}`}
-            disabled={widgetBusy || !online}
-            onClick={async () => {
-              setWidgetBusy(true);
-              try {
-                await sendCommand({ action: 'set_car_position', position: carOn ? 'off_runway' : 'on_runway' });
-              } finally { setWidgetBusy(false); }
-            }}
-          >
-            <Icon name={carOn ? 'car_off' : 'car_on'} />
-            <span>{carOn ? 'CLEAR RUNWAY' : 'MOVE CAR ONTO RUNWAY'}</span>
-          </button>
+          )}
         </div>
       );
     }

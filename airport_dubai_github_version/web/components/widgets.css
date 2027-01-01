@@ -3276,3 +3276,65 @@ body:has(.w-shell.transparent) {
   opacity: 0.65;
   cursor: not-allowed;
 }
+
+
+/* ===== Compact Runway Car Control Widget (rc-*) ===== */
+.card:has(.rc-root) {
+  max-width: 440px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+}
+.w-shell.transparent .card:has(.rc-root) {
+  background: rgba(8, 13, 20, 0.42) !important;
+  backdrop-filter: blur(10px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+.rc-root {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.rc-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  background: rgba(6, 11, 17, 0.72);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+}
+.rc-status.is-off {
+  border-color: rgba(74, 222, 128, 0.58);
+  background: rgba(8, 28, 18, 0.76);
+}
+.rc-status.is-on {
+  border-color: #f87171;
+  animation: uaRedFlashBold 1.05s ease-in-out infinite;
+}
+.rc-dot {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex-shrink: 0;
+}
+.rc-dot.is-off { background: #4ade80; box-shadow: 0 0 12px #4ade80; }
+.rc-dot.is-on { background: #ef4444; box-shadow: 0 0 14px #ef4444; animation: uaDotPulse 0.8s ease-in-out infinite; }
+.rc-state {
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+  letter-spacing: 0.03em;
+  line-height: 1.05;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+}
+.rc-sub {
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #e2e8f0;
+  margin-top: 3px;
+}
