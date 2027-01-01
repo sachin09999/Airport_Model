@@ -3038,3 +3038,8 @@ body:has(.w-shell.transparent) {
   font-size: 13px !important;
   padding: 8px 16px !important;
 }
+
+.ua-mail {
+  max-height: 360px !important;
+  overflow-y: auto !important;
+}
