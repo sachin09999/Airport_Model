@@ -1093,10 +1093,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
         <div className="rc-root">
           <div className={`rc-status${carOn ? ' is-on' : isOff ? ' is-off' : ''}`}>
             <span className={`rc-dot${carOn ? ' is-on' : isOff ? ' is-off' : ''}`} />
-            <div className="rc-status-copy">
-              <div className="rc-state">{carPos == null ? 'WAITING' : carOn ? 'ON RUNWAY' : 'OFF RUNWAY'}</div>
-              <div className="rc-sub">{carOn ? 'TAKEOFF BLOCKED · RWY 07/25' : isOff ? 'RUNWAY CLEAR · RWY 07/25' : 'AWAITING ESP32'}</div>
-            </div>
+            <div className="rc-state">{carPos == null ? 'WAITING' : carOn ? 'ON RUNWAY' : 'OFF RUNWAY'}</div>
           </div>
           {hasControls && (
             <button
