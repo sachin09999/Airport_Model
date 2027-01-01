@@ -3064,3 +3064,20 @@ body:has(.w-shell.transparent) {
   justify-content: space-between !important;
   box-sizing: border-box !important;
 }
+
+
+/* Frosted transparent glass matching Tank cards when ?transparent=true */
+.w-shell.transparent .card:has(.ua-root) {
+  background: rgba(8, 13, 20, 0.42) !important;
+  backdrop-filter: blur(10px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+.w-shell.transparent .ua-mail {
+  background: rgba(6, 11, 17, 0.30) !important;
+}
+.w-shell.transparent .ua-detail {
+  background: rgba(18, 10, 14, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
