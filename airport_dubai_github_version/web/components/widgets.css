@@ -2891,3 +2891,125 @@ body:has(.w-shell.transparent) {
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+
+/* ===== Unauthorized Alert — Large, Bold, Rich Dark Contrast (overrides transparent wash) ===== */
+.w-shell.transparent .card:has(.ua-root),
+.w-shell .card:has(.ua-root),
+.card:has(.ua-root) {
+  background: rgba(7, 11, 18, 0.88) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55) !important;
+  max-width: 560px !important;
+}
+.ua-root {
+  gap: 13px !important;
+}
+.ua-topbar {
+  padding: 2px 2px 0;
+}
+.ua-count {
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.08em !important;
+  color: #4ade80 !important;
+}
+.ua-count.is-alert {
+  color: #ff6b6b !important;
+  text-shadow: 0 0 12px rgba(248, 113, 113, 0.45);
+}
+.ua-topbar-actions {
+  gap: 8px !important;
+}
+.ua-root .mb-voice-btn {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  padding: 6px 13px !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.28) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: #f8fafc !important;
+}
+.ua-root .mb-voice-btn.is-on {
+  border-color: #4ade80 !important;
+  background: rgba(74, 222, 128, 0.18) !important;
+  color: #86efac !important;
+}
+.ua-root .mb-voice-dot {
+  width: 8px !important;
+  height: 8px !important;
+}
+.ua-sim-sm {
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  padding: 6px 14px !important;
+  border: 1.5px solid #fb923c !important;
+  background: rgba(251, 146, 60, 0.2) !important;
+  color: #fed7aa !important;
+}
+.w-shell.transparent .ua-mail,
+.ua-mail {
+  background: rgba(4, 8, 14, 0.78) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 14px !important;
+}
+.ua-root .mb-row {
+  padding: 15px 16px !important;
+  gap: 13px !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
+}
+.ua-root .mb-dot {
+  width: 11px !important;
+  height: 11px !important;
+  margin-top: 6px !important;
+}
+.ua-root .mb-type {
+  font-size: 11.5px !important;
+  font-weight: 900 !important;
+  padding: 3px 9px !important;
+  border-radius: 6px !important;
+}
+.ua-root .mb-type.is-crit {
+  background: #ef4444 !important;
+  color: #ffffff !important;
+}
+.ua-root .mb-type.is-info {
+  background: rgba(148, 163, 184, 0.28) !important;
+  color: #f1f5f9 !important;
+}
+.ua-root .mb-type.is-ok {
+  background: rgba(74, 222, 128, 0.24) !important;
+  color: #86efac !important;
+}
+.ua-root .mb-title {
+  font-size: 17px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+}
+.ua-root .mb-time {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #e2e8f0 !important;
+}
+.ua-root .mb-msg {
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  color: #e2e8f0 !important;
+  margin-top: 5px !important;
+}
+.ua-root .ua-flash {
+  animation: uaRedFlashBold 1.1s ease-in-out infinite !important;
+}
+@keyframes uaRedFlashBold {
+  0%, 100% {
+    background: rgba(127, 29, 29, 0.58);
+    box-shadow: inset 5px 0 0 #ef4444;
+  }
+  50% {
+    background: rgba(220, 38, 38, 0.8);
+    box-shadow: inset 6px 0 0 #fecaca, 0 0 22px rgba(239, 68, 68, 0.45);
+  }
+}
+.ua-root .mb-row.is-ack {
+  opacity: 0.68 !important;
+}
