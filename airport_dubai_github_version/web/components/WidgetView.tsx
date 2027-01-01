@@ -1674,9 +1674,11 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       return (
         <div className="ua-root">
           <div className="ua-topbar">
-            <span className={`ua-count${unreadCount > 0 ? ' is-alert' : ''}`}>
-              {unreadCount > 0 ? `${unreadCount} Blocked` : clr ? 'Runway Clear' : 'Monitoring'}
-            </span>
+            {unreadCount > 0 ? (
+              <span className="ua-count is-alert">{`${unreadCount} Blocked`}</span>
+            ) : (
+              <span />
+            )}
             <div className="ua-topbar-actions">
               <button
                 type="button"
