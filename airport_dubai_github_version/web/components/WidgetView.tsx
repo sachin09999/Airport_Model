@@ -1485,91 +1485,87 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             </div>
           </div>
 
-          <div className="mb-list ua-mail" role="log" aria-live="polite">
-            {allAlerts.length === 0 ? (
-              <div className="mb-row is-ok ua-mail-row">
-                <span className="mb-dot is-ok" />
-                <div className="mb-body">
-                  <div className="mb-row-top">
-                    <span className="mb-type is-ok">CLEAR</span>
-                    <span className="mb-title">No Unauthorized Movements</span>
-                  </div>
-                  <div className="mb-msg">Terminal 1 &amp; Terminal 4 authorized.</div>
-                </div>
+          {selectedAlert ? (
+            <div className="ua-detail" role="dialog" aria-modal="false">
+              <div className="ua-modal-head">
+                <span className={`mb-type${!selectedAlert.acknowledged ? ' is-crit' : ' is-ok'}`}>
+                  {!selectedAlert.acknowledged ? 'UNAUTHORIZED BREACH' : 'ACKNOWLEDGED'}
+                </span>
+                <button type="button" className="ua-close-x" onClick={() => setSelectedUnauthId(null)} aria-label="Close">
+                  ×
+                </button>
               </div>
-            ) : (
-              allAlerts.slice(0, 6).map((a) => {
-                const isNew = !a.acknowledged;
-                const acName = a.aircraft.replace('_', ' ').toUpperCase();
-                return (
+              <div className="ua-modal-title">
+                {`${selectedAlert.aircraft.replace('_', ' ').toUpperCase()} · ${selectedAlert.terminal}`}
+              </div>
+              <div className="ua-modal-meta">
+                <span>{fmtAlertTime(selectedAlert.started)}</span>
+              </div>
+              <p className="ua-modal-desc">
+                {!selectedAlert.acknowledged
+                  ? 'Unauthorized movement detected without clearance. Acknowledge to stop voice alert.'
+                  : 'This unauthorized movement alert has already been acknowledged.'}
+              </p>
+              <div className="ua-modal-actions">
+                <button type="button" className="ua-btn-ghost" onClick={() => setSelectedUnauthId(null)}>
+                  ← Back
+                </button>
+                {!selectedAlert.acknowledged && (
                   <button
                     type="button"
-                    key={a.id}
-                    className={`mb-row ua-item${isNew ? ' is-crit is-unread ua-flash' : ' is-info is-ack'}`}
-                    onClick={() => {
-                      try { window.speechSynthesis?.cancel(); } catch {}
-                      setSelectedUnauthId(a.id);
-                    }}
+                    className="ua-btn-ack"
+                    disabled={!!ackBusy[selectedAlert.id]}
+                    onClick={() => ackAlert(selectedAlert.id)}
                   >
-                    <span className={`mb-dot${isNew ? ' is-crit ua-dot-flash' : ' is-info'}`} />
-                    <div className="mb-body">
-                      <div className="mb-row-top">
-                        <span className={`mb-type${isNew ? ' is-crit' : ' is-info'}`}>
-                          {isNew ? 'BREACH' : 'ACK'}
-                        </span>
-                        <span className="mb-title">{`${acName} · ${a.terminal}`}</span>
-                        <span className="mb-time">{fmtAlertTime(a.started)}</span>
-                      </div>
-                      <div className="mb-msg">
-                        {isNew ? 'Unauthorized movement — click to review & acknowledge' : 'Acknowledged movement record'}
-                      </div>
+                    {ackBusy[selectedAlert.id] ? 'Acknowledging…' : 'Acknowledge'}
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="mb-list ua-mail" role="log" aria-live="polite">
+              {allAlerts.length === 0 ? (
+                <div className="mb-row is-ok ua-mail-row">
+                  <span className="mb-dot is-ok" />
+                  <div className="mb-body">
+                    <div className="mb-row-top">
+                      <span className="mb-type is-ok">CLEAR</span>
+                      <span className="mb-title">No Unauthorized Movements</span>
                     </div>
-                  </button>
-                );
-              })
-            )}
-          </div>
-
-          {selectedAlert && (
-            <div className="ua-modal-backdrop" role="dialog" aria-modal="true" onClick={() => setSelectedUnauthId(null)}>
-              <div className="ua-modal" onClick={(e) => e.stopPropagation()}>
-                <div className="ua-modal-head">
-                  <span className={`mb-type${!selectedAlert.acknowledged ? ' is-crit' : ' is-ok'}`}>
-                    {!selectedAlert.acknowledged ? 'UNAUTHORIZED BREACH' : 'ACKNOWLEDGED'}
-                  </span>
-                  <button type="button" className="ua-close-x" onClick={() => setSelectedUnauthId(null)} aria-label="Close">
-                    ×
-                  </button>
+                    <div className="mb-msg">Terminal 1 &amp; Terminal 4 authorized.</div>
+                  </div>
                 </div>
-                <div className="ua-modal-title">
-                  {selectedAlert.aircraft.replace('_', ' ').toUpperCase()}
-                </div>
-                <div className="ua-modal-meta">
-                  <span>{selectedAlert.terminal}</span>
-                  <span>·</span>
-                  <span>{fmtAlertTime(selectedAlert.started)}</span>
-                </div>
-                <p className="ua-modal-desc">
-                  {!selectedAlert.acknowledged
-                    ? 'Movement was detected at this terminal without active clearance. Acknowledge to clear the alert and stop voice notification.'
-                    : 'This unauthorized movement alert has already been acknowledged.'}
-                </p>
-                <div className="ua-modal-actions">
-                  <button type="button" className="ua-btn-ghost" onClick={() => setSelectedUnauthId(null)}>
-                    Close
-                  </button>
-                  {!selectedAlert.acknowledged && (
+              ) : (
+                allAlerts.slice(0, 6).map((a) => {
+                  const isNew = !a.acknowledged;
+                  const acName = a.aircraft.replace('_', ' ').toUpperCase();
+                  return (
                     <button
                       type="button"
-                      className="ua-btn-ack"
-                      disabled={!!ackBusy[selectedAlert.id]}
-                      onClick={() => ackAlert(selectedAlert.id)}
+                      key={a.id}
+                      className={`mb-row ua-item${isNew ? ' is-crit is-unread ua-flash' : ' is-info is-ack'}`}
+                      onClick={() => {
+                        try { window.speechSynthesis?.cancel(); } catch {}
+                        setSelectedUnauthId(a.id);
+                      }}
                     >
-                      {ackBusy[selectedAlert.id] ? 'Acknowledging…' : 'Acknowledge'}
+                      <span className={`mb-dot${isNew ? ' is-crit ua-dot-flash' : ' is-info'}`} />
+                      <div className="mb-body">
+                        <div className="mb-row-top">
+                          <span className={`mb-type${isNew ? ' is-crit' : ' is-info'}`}>
+                            {isNew ? 'BREACH' : 'ACK'}
+                          </span>
+                          <span className="mb-title">{`${acName} · ${a.terminal}`}</span>
+                          <span className="mb-time">{fmtAlertTime(a.started)}</span>
+                        </div>
+                        <div className="mb-msg">
+                          {isNew ? 'Unauthorized movement — click to review & acknowledge' : 'Acknowledged movement record'}
+                        </div>
+                      </div>
                     </button>
-                  )}
-                </div>
-              </div>
+                  );
+                })
+              )}
             </div>
           )}
         </div>

@@ -3013,3 +3013,28 @@ body:has(.w-shell.transparent) {
 .ua-root .mb-row.is-ack {
   opacity: 0.68 !important;
 }
+
+
+/* Inline detail dialog inside card (never clipped by iframe bounds) */
+.ua-detail {
+  border-radius: 14px;
+  border: 1.5px solid rgba(248, 113, 113, 0.72);
+  background: rgba(18, 10, 14, 0.94);
+  padding: 15px 16px;
+  box-shadow: 0 0 22px rgba(239, 68, 68, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ua-detail .ua-modal-title {
+  font-size: 19px !important;
+}
+.ua-detail .ua-modal-desc {
+  font-size: 13.5px !important;
+  color: #e2e8f0 !important;
+}
+.ua-detail .ua-btn-ghost,
+.ua-detail .ua-btn-ack {
+  font-size: 13px !important;
+  padding: 8px 16px !important;
+}
