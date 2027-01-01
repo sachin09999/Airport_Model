@@ -1573,117 +1573,83 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     }
 
     if (id === 'runway_monitor') {
-      const carOn = state?.device?.car_position === 'on_runway';
+      const carPos = state?.device?.car_position;
+      const car2Pos = state?.device?.car_2_position;
+      const personPos = state?.device?.person_position;
+      const carOn = carPos === 'on_runway';
+      const car2On = car2Pos === 'on_runway';
+      const personOn = personPos === 'on_runway';
       const obs = state?.runway === 'obstructed';
       const clr = state?.runway === 'clear';
-      const unack = (state?.terminal_monitor?.alerts || []).filter((a) => !a.acknowledged);
-      const p1Alert = unack.some((a) => a.aircraft === 'airplane_001');
-      const p2Alert = unack.some((a) => a.aircraft === 'airplane_002');
-      const p1Pos = mapPosition(state, 'airplane_001');
-      const p2Pos = mapPosition(state, 'airplane_002');
+      const tone = obs ? 'is-obs' : clr ? 'is-clr' : 'is-wait';
+
       return (
-        <div className="sw-wrap">
-          <div className={`sw-rwy-banner${obs ? ' is-blocked' : ''}`}>
-            <div className="sw-rwy-headline">{obs ? 'RUNWAY OBSTRUCTED' : clr ? 'RUNWAY CLEAR' : 'STATUS UNKNOWN'}</div>
-            <span className={`hud-badge ${obs ? 'is-danger' : clr ? 'is-good' : ''}`}>
-              {obs ? 'NO TAKEOFF' : clr ? 'PERMITTED' : 'WAIT'}
+        <div className="rm-root">
+          <div className={`rm-hero ${tone}`}>
+            <div className="rm-hero-left">
+              <span className={`rm-dot ${tone}`} />
+              <div>
+                <div className="rm-status">
+                  {obs ? 'OBSTRUCTED' : clr ? 'RUNWAY CLEAR' : 'WAITING'}
+                </div>
+                <div className="rm-sub">
+                  {obs ? 'TAKEOFF BLOCKED · RWY 07/25' : clr ? 'SAFE FOR OPERATIONS · RWY 07/25' : 'AWAITING CAMERA · RWY 07/25'}
+                </div>
+              </div>
+            </div>
+            <span className={`rm-pill ${tone}`}>
+              {obs ? 'NO TAKEOFF' : clr ? 'PERMITTED' : 'HOLD'}
             </span>
           </div>
 
-          <div className="sw-rwy-stage">
-            <svg viewBox="0 0 420 205" className="sw-rwy-svg" role="img" aria-label="Runway 07/25 Obstruction Monitor">
-              <defs>
-                <pattern id="swGrid" width="24" height="24" patternUnits="userSpaceOnUse">
-                  <path d="M 24 0 L 0 0 0 24" fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
-                </pattern>
-                <linearGradient id="swRadarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0" />
-                  <stop offset="100%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0.22" />
-                </linearGradient>
-              </defs>
-              <rect width="420" height="205" rx="10" fill="url(#swGrid)" />
-              <g transform="translate(210 92)">
-                <circle r="76" fill="none" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 6" />
-                <circle r="48" fill="none" stroke="rgba(255,255,255,0.06)" />
-                <g className="sw-radar-sweep">
-                  <path d="M0 0 L0 -76 A76 76 0 0 1 66 -38 Z" fill="url(#swRadarGrad)" />
-                  <line x1="0" y1="0" x2="0" y2="-76" stroke="var(--ui-accent, #4ade80)" strokeOpacity="0.5" strokeWidth="1.5" />
-                </g>
-              </g>
-              <g transform="translate(210 80) rotate(-9)">
-                <rect
-                  x="-172"
-                  y="-28"
-                  width="344"
-                  height="56"
-                  rx="10"
-                  fill="#0b121c"
-                  stroke={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'}
-                  strokeWidth="2.5"
-                />
-                {[-130, -78, -26, 26, 78, 130].map((lx, idx) => (
-                  <React.Fragment key={lx}>
-                    <circle className="sw-light" style={{ animationDelay: `${idx * 0.2}s` }} cx={lx} cy="-28" r="2.6" fill={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'} />
-                    <circle className="sw-light" style={{ animationDelay: `${idx * 0.2}s` }} cx={lx} cy="28" r="2.6" fill={obs ? '#f87171' : 'var(--ui-accent, #4ade80)'} />
-                  </React.Fragment>
-                ))}
-                <line className="sw-dash" x1="-130" y1="0" x2="130" y2="0" stroke="#ffffff" strokeOpacity="0.9" strokeWidth="2.8" strokeDasharray="13 11" />
-                <text x="-150" y="6" fill="#fff" fontSize="14" fontWeight="800" textAnchor="middle">07</text>
-                <text x="150" y="6" fill="#fff" fontSize="14" fontWeight="800" textAnchor="middle">25</text>
-                {carOn && (
-                  <g className="sw-car-pulse" transform="translate(0 0)">
-                    <rect x="-34" y="-14" width="68" height="28" rx="6" fill="#ea580c" stroke="#fed7aa" strokeWidth="2" />
-                    <text x="0" y="4" fill="#fff" fontSize="10.5" fontWeight="800" textAnchor="middle">VEHICLE</text>
-                  </g>
-                )}
-              </g>
-              {([
-                { label: 'AIRCRAFT 001', x: 112, pos: p1Pos, alert: p1Alert },
-                { label: 'AIRCRAFT 002', x: 308, pos: p2Pos, alert: p2Alert },
-              ] as const).map((pl) => (
-                <g key={pl.label} transform={`translate(${pl.x} 166)`}>
-                  <rect
-                    x="-78"
-                    y="-24"
-                    width="156"
-                    height="48"
-                    rx="11"
-                    fill={pl.alert ? 'rgba(234,88,12,0.22)' : 'rgba(255,255,255,0.05)'}
-                    stroke={pl.alert ? '#fb923c' : pl.pos === 'parked' ? 'var(--ui-accent, #4ade80)' : 'rgba(255,255,255,0.22)'}
-                    strokeWidth="1.8"
-                  />
-                  <path
-                    transform="translate(-52 0) scale(0.8)"
-                    fill={pl.alert ? '#fb923c' : pl.pos === 'parked' ? 'var(--ui-accent, #4ade80)' : '#94a3b8'}
-                    d="M0 -18 L3 -6 L17 1 L17 5 L3 1 L2 11 L7 15 L7 18 L0 16 L-7 18 L-7 15 L-2 11 L-3 1 L-17 5 L-17 1 L-3 -6 Z"
-                  />
-                  <text x="14" y="-3" fill="#fff" fontSize="11.5" fontWeight="800" textAnchor="middle">{pl.label}</text>
-                  <text x="14" y="13" fill={pl.alert ? '#fdba74' : '#cbd5e1'} fontSize="10" fontWeight="700" textAnchor="middle">
-                    {pl.alert ? 'UNAUTH ALERT' : pl.pos.toUpperCase()}
-                  </text>
-                </g>
-              ))}
-            </svg>
+          <div className="rm-strip">
+            <span className="rm-rwy-tag">07</span>
+            <div className={`rm-rwy-line ${tone}`}>
+              {(carOn || car2On || personOn) ? (
+                <div className="rm-markers">
+                  {carOn && <span className="rm-marker is-red">CAR</span>}
+                  {car2On && <span className="rm-marker is-amber">CAR 2</span>}
+                  {personOn && <span className="rm-marker is-amber">PERSON</span>}
+                </div>
+              ) : (
+                <div className="rm-dash" />
+              )}
+            </div>
+            <span className="rm-rwy-tag">25</span>
           </div>
 
-          <div className="sw-action-row sw-foot-row">
-            <span className="sw-foot-note">
-              Safety interlock: <strong>{obs ? 'ENGAGED' : 'READY'}</strong>
-            </span>
-            <button
-              type="button"
-              className={`sw-btn${carOn ? '' : ' is-danger'}`}
-              disabled={widgetBusy || !online}
-              onClick={async () => {
-                setWidgetBusy(true);
-                try {
-                  await sendCommand({ action: 'set_car_position', position: carOn ? 'off_runway' : 'on_runway' });
-                } finally { setWidgetBusy(false); }
-              }}
-            >
-              {carOn ? 'Clear Runway' : 'Move Car Onto Runway'}
-            </button>
+          <div className="rm-chips">
+            <div className={`rm-chip${carOn ? ' is-red' : carPos === 'off_runway' ? ' is-ok' : ''}`}>
+              <Icon name="car" />
+              <span className="rm-chip-name">CAR</span>
+              <span className="rm-chip-val">{carPos == null ? '—' : carOn ? 'ON' : 'OFF'}</span>
+            </div>
+            <div className={`rm-chip${car2On ? ' is-amber' : car2Pos === 'off_runway' ? ' is-ok' : ''}`}>
+              <Icon name="car" />
+              <span className="rm-chip-name">CAR 2</span>
+              <span className="rm-chip-val">{car2Pos == null ? '—' : car2On ? 'ON' : 'OFF'}</span>
+            </div>
+            <div className={`rm-chip${personOn ? ' is-amber' : personPos === 'off_runway' ? ' is-ok' : ''}`}>
+              <Icon name="person" />
+              <span className="rm-chip-name">PERSON</span>
+              <span className="rm-chip-val">{personPos == null ? '—' : personOn ? 'ON' : 'OFF'}</span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className={`rm-btn${carOn ? ' is-clear' : ' is-danger'}`}
+            disabled={widgetBusy || !online}
+            onClick={async () => {
+              setWidgetBusy(true);
+              try {
+                await sendCommand({ action: 'set_car_position', position: carOn ? 'off_runway' : 'on_runway' });
+              } finally { setWidgetBusy(false); }
+            }}
+          >
+            <Icon name={carOn ? 'car_off' : 'car_on'} />
+            <span>{carOn ? 'CLEAR RUNWAY' : 'MOVE CAR ONTO RUNWAY'}</span>
+          </button>
         </div>
       );
     }
