@@ -25,6 +25,7 @@ function formatTimer(ms: number | null): string {
 export function StoryOneWidget() {
   const params = useSearchParams();
   const isTestParam = params.get('test') === '1';
+  const isTransparent = params.get('transparent') === 'true' || params.get('transparent') === '1';
   const stateQuery = isTestParam ? '?test=1' : '';
   const histQuery = isTestParam ? '?limit=200&test=1' : '?limit=200';
   const cmdQuery = isTestParam ? '?test=1' : '';
@@ -153,7 +154,7 @@ export function StoryOneWidget() {
   const idleOn = !!auto?.idle_stop_enabled;
 
   return (
-    <div className="s1-shell w-shell">
+    <div className={`s1-shell w-shell${isTransparent ? ' transparent' : ''}`}>
       <section className="s1-card">
         {/* Header */}
         <header className="s1-header">

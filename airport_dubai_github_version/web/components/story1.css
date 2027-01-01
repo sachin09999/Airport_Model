@@ -433,3 +433,28 @@
   .s1-auto-controls { width: 100%; }
   .s1-btn-auto, .s1-btn-toggle { flex: 1; }
 }
+
+
+/* Transparent frosted glass mode (?transparent=true) */
+html:has(.s1-shell.transparent),
+body:has(.s1-shell.transparent) {
+  background: transparent !important;
+  color-scheme: normal !important;
+}
+.s1-shell.transparent {
+  background: transparent !important;
+  min-height: 0 !important;
+  padding: 4px !important;
+}
+.s1-shell.transparent .s1-card {
+  background: rgba(8, 13, 20, 0.42) !important;
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+.s1-shell.transparent .s1-plane,
+.s1-shell.transparent .s1-auto-bar {
+  background: rgba(8, 13, 20, 0.32) !important;
+  border-color: rgba(255, 255, 255, 0.16) !important;
+}
