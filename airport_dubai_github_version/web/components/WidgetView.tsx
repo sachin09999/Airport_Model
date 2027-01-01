@@ -1673,23 +1673,11 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
 
       return (
         <div className="ua-root">
-          <div className="ua-topbar">
-            {unreadCount > 0 ? (
+          {unreadCount > 0 && (
+            <div className="ua-topbar">
               <span className="ua-count is-alert">{`${unreadCount} Blocked`}</span>
-            ) : (
-              <span />
-            )}
-            <div className="ua-topbar-actions">
-              <button
-                type="button"
-                className={`mb-voice-btn${alarmsArmed && !alarmMuted ? ' is-on' : ''}`}
-                onClick={toggleVoice}
-              >
-                <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
-                <span>{alarmsArmed ? (alarmMuted ? 'Muted' : 'Voice ON') : 'Voice Off'}</span>
-              </button>
             </div>
-          </div>
+          )}
 
           {selectedMsg ? (
             <div className="ua-detail" role="dialog" aria-modal="false">
@@ -1926,6 +1914,32 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             </span>
           </h1>
           <div className="card-header-right">
+            {id === 'runway_monitor' && (
+              <button
+                type="button"
+                className={`mb-voice-btn${alarmsArmed && !alarmMuted ? ' is-on' : ''}`}
+                style={{ flexShrink: 0, whiteSpace: 'nowrap' }}
+                onClick={() => {
+                  if (!alarmsArmed) {
+                    setAlarmsArmed(true);
+                    setAlarmMuted(false);
+                    lastAlarmKeyRef.current = '';
+                    speakAlert('Runway voice alerts enabled.');
+                  } else if (alarmMuted) {
+                    setAlarmMuted(false);
+                    lastAlarmKeyRef.current = '';
+                    speakAlert('Runway voice alerts resumed.');
+                  } else {
+                    setAlarmsArmed(false);
+                    setAlarmMuted(false);
+                    try { window.speechSynthesis?.cancel(); } catch {}
+                  }
+                }}
+              >
+                <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
+                <span>{alarmsArmed ? (alarmMuted ? 'Muted' : 'Voice ON') : 'Voice Off'}</span>
+              </button>
+            )}
             {renderHeaderCalendar()}
             <span className={`live-dot${online ? ' online' : ''}`} title={online ? 'ESP32 online' : 'ESP32 offline'} />
           </div>
