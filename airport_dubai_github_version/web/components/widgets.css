@@ -3338,3 +3338,25 @@ body:has(.w-shell.transparent) {
   color: #e2e8f0;
   margin-top: 3px;
 }
+
+/* Keep runway_monitor title and Voice pill cleanly on one single line */
+.card:has(.ua-root) .card-header {
+  flex-wrap: nowrap !important;
+  gap: 8px !important;
+}
+.card:has(.ua-root) .card-header h1 {
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+}
+.card:has(.ua-root) .card-header .title-text {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: clamp(14px, 3.5vw, 20px) !important;
+}
+.card:has(.ua-root) .card-header-right {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  flex-shrink: 0 !important;
+}
