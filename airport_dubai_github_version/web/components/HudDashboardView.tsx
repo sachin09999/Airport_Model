@@ -38,7 +38,7 @@ export function HudDashboardView() {
   useEffect(() => {
     try {
       const qs = new URLSearchParams(window.location.search);
-      if (qs.get('transparent') === '1' || window.self !== window.top) {
+      if (qs.get('transparent') === '1' || qs.get('transparent') === 'true' || window.self !== window.top) {
         setDarkBg(false);
       }
     } catch {}

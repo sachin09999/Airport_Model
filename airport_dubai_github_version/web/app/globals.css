@@ -35,7 +35,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 html:has(.w-shell:not(.dir-shell)),
-body:has(.w-shell:not(.dir-shell)) {
+body:has(.w-shell:not(.dir-shell)),
+html:has(.w-shell.transparent),
+body:has(.w-shell.transparent),
+html:has(.ah-shell),
+body:has(.ah-shell) {
   background: transparent !important;
   color-scheme: normal !important;
 }
