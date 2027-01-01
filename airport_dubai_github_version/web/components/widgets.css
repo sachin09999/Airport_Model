@@ -3043,3 +3043,24 @@ body:has(.w-shell.transparent) {
   max-height: 360px !important;
   overflow-y: auto !important;
 }
+
+
+/* Fixed 3-message height, hidden scrollbar, and exact same height for inline dialog */
+.ua-mail {
+  height: 222px !important;
+  max-height: 222px !important;
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.ua-mail::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.ua-detail {
+  height: 222px !important;
+  max-height: 222px !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+}
