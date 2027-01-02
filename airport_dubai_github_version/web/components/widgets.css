@@ -3436,3 +3436,45 @@ body:has(.w-shell.transparent) {
 .rmap-car.is-on {
   color: #ff8a3d;
 }
+
+
+/* Match fuel_alert mailbox to exact same 3-message fixed height, hidden scrollbar & frosted glass */
+.w-shell.transparent .card:has(.mb-root) {
+  background: rgba(8, 13, 20, 0.42) !important;
+  backdrop-filter: blur(10px) saturate(135%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(135%) !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28) !important;
+}
+.card:has(.mb-root) {
+  max-width: 560px !important;
+}
+.mb-root .mb-list {
+  height: 222px !important;
+  max-height: 222px !important;
+  overflow-y: auto !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.mb-root .mb-list::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.mb-root .mb-row {
+  padding: 15px 16px !important;
+  gap: 13px !important;
+}
+.mb-root .mb-title {
+  font-size: 16.5px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+}
+.mb-root .mb-msg {
+  font-size: 13.5px !important;
+  color: #e2e8f0 !important;
+}
+.mb-root .mb-time {
+  font-size: 13px !important;
+  color: #e2e8f0 !important;
+}
