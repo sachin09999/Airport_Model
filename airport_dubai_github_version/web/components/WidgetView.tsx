@@ -90,7 +90,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     return () => ro.disconnect();
   }, [id]);
   const [fgDate, setFgDate] = useState(''); // YYYY-MM-DD or '' for all
-  const [fgRange, setFgRange] = useState<'1h' | '24h' | '7d' | '30d' | '1y'>('24h');
+  const [fgRange, setFgRange] = useState<'5m' | '1h' | '24h' | '7d' | '30d' | '1y'>('5m');
   const [fgCalOpen, setFgCalOpen] = useState(false);
   const [fgCalMonth, setFgCalMonth] = useState(() => {
     const d = new Date();
@@ -249,7 +249,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       const start = Date.now();
       try {
         const needHist =
-          ['fuel_consumption', 'turnaround_time', 'fuel_graph', 'aircraft_movements', 'event_log', 'runway_monitor'].includes(id) &&
+          (['fuel_consumption', 'turnaround_time', 'fuel_graph', 'aircraft_movements', 'event_log', 'runway_monitor'].includes(id) ||
+            /^fuel_graph_[1-4]$/.test(id)) &&
           Date.now() - lastHistoryAt >= 2000;
         const [nextState, nextHist] = await Promise.all([
           apiCall<AirportState>(`/state${testQuery}`),
@@ -571,14 +572,16 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       setFgCalOpen(false);
     };
 
-    const RANGE_MS: Record<'1h' | '24h' | '7d' | '30d' | '1y', number> = {
+    const RANGE_MS: Record<'5m' | '1h' | '24h' | '7d' | '30d' | '1y', number> = {
+      '5m': 5 * 60 * 1000,
       '1h': 60 * 60 * 1000,
       '24h': 24 * 60 * 60 * 1000,
       '7d': 7 * 24 * 60 * 60 * 1000,
       '30d': 30 * 24 * 60 * 60 * 1000,
       '1y': 365 * 24 * 60 * 60 * 1000,
     };
-    const RANGE_TABS: Array<{ key: '1h' | '24h' | '7d' | '30d' | '1y'; label: string }> = [
+    const RANGE_TABS: Array<{ key: '5m' | '1h' | '24h' | '7d' | '30d' | '1y'; label: string }> = [
+      { key: '5m', label: '5 Min' },
       { key: '1h', label: '1 Hour' },
       { key: '24h', label: '24 Hours' },
       { key: '7d', label: '7 Days' },
@@ -644,6 +647,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 
     const fmtAxisTick = (ms: number) => {
+      if (fgRange === '5m') return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
       if (fgDate || fgRange === '1h' || fgRange === '24h') return fmtTime(ms);
       if (fgRange === '1y') return new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
       return new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
