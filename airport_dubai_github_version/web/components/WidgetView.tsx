@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import './widgets.css';
 import { ICON_MAP, Icon, IconBadge } from './Icon';
+import { RunwayMapCanvas } from './RunwayMapCanvas';
 import {
   AIRCRAFT_NAMES,
   AirportState,
@@ -35,6 +36,7 @@ const ORANGE_WIDGETS = new Set([
   'fuel_graph_3',
   'fuel_graph_4',
   'runway_obstruction',
+  'runway_map',
   'fuel_alert',
   'fuel_consumption',
   'car_position',
@@ -1576,6 +1578,31 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       );
     }
 
+    if (id === 'runway_map') {
+      const carPos = state?.device?.car_position;
+      const carOn = carPos === 'on_runway';
+      const obs = state?.runway === 'obstructed';
+      const clr = state?.runway === 'clear';
+      const p1 = mapPosition(state, 'airplane_001').toUpperCase();
+      const p2 = mapPosition(state, 'airplane_002').toUpperCase();
+      return (
+        <div className="rmap-root">
+          <div className="rmap-canvas-wrap">
+            <RunwayMapCanvas state={state} transparent={isTransparent} />
+            <span className="rmap-tag">RWY 07 / 25</span>
+            <span className={`rmap-status${obs ? ' is-obs' : clr ? ' is-clr' : ''}`}>
+              {obs ? 'OBSTRUCTED' : clr ? 'CLEAR' : 'UNKNOWN'}
+            </span>
+          </div>
+          <div className="rmap-footer">
+            <span>{`AIRPLANE 001 · ${p1} | AIRPLANE 002 · ${p2}`}</span>
+            <span className={`rmap-car${carOn ? ' is-on' : ''}`}>
+              {carPos == null ? 'CAR UNKNOWN' : carOn ? 'CAR ON RUNWAY' : 'CAR OFF RUNWAY'}
+            </span>
+          </div>
+        </div>
+      );
+    }
     if (id === 'runway_monitor') {
       const carOn = state?.device?.car_position === 'on_runway';
       const car2On = state?.device?.car_2_position === 'on_runway';

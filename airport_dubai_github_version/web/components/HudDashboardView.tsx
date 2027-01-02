@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import './hud.css';
 import { Icon } from './Icon';
+import { RunwayMapCanvas } from './RunwayMapCanvas';
 import {
   AIRCRAFT_NAMES,
   AirportState,
@@ -267,88 +268,25 @@ export function HudDashboardView() {
                 <span className="ah-metric-title">Apron &amp; Runway · RWY 07/25</span>
                 <span className={`ah-live-tag${online ? ' is-online' : ''}`}>{online ? 'LIVE RADAR' : 'OFFLINE'}</span>
               </div>
-              <div className="ah-twin-canvas">
-                <svg className="ah-twin-svg" viewBox="0 0 380 280" role="img" aria-label="Airport Runway Digital Twin">
-                  <defs>
-                    <pattern id="ahGrid" width="22" height="22" patternUnits="userSpaceOnUse">
-                      <path d="M 22 0 L 0 0 0 22" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="1" />
-                    </pattern>
-                    <radialGradient id="ahRadarGrad" cx="50%" cy="50%" r="50%">
-                      <stop offset="0%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0.22" />
-                      <stop offset="100%" stopColor="var(--ui-accent, #4ade80)" stopOpacity="0" />
-                    </radialGradient>
-                  </defs>
-                  <rect x="0" y="0" width="380" height="280" rx="12" fill="url(#ahGrid)" />
-
-                  {/* Subtle Radar Rings + Animated Sweep */}
-                  <g transform="translate(190 128)" className="ah-radar-wrap">
-                    <circle r="118" fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="1" strokeDasharray="4 6" />
-                    <circle r="76" fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
-                    <g className="ah-radar-sweep">
-                      <path d="M 0 0 L 0 -118 A 118 118 0 0 1 83 -83 Z" fill="url(#ahRadarGrad)" />
-                      <line x1="0" y1="0" x2="0" y2="-118" stroke="var(--ui-accent, #4ade80)" strokeOpacity="0.45" strokeWidth="1.2" />
-                    </g>
-                  </g>
-
-                  {/* Taxiway connectors to Stands */}
-                  <path d="M 122 146 L 100 198" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeDasharray="5 5" className="ah-taxi-dash" />
-                  <path d="M 258 140 L 280 198" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeDasharray="5 5" className="ah-taxi-dash" />
-
-                  {/* Runway 07/25 */}
-                  <g transform="rotate(-12 190 124)">
-                    <rect x="20" y="92" width="340" height="64" rx="8" fill="rgba(12,18,28,0.92)" stroke={runwayObs ? '#fb923c' : 'var(--ui-accent, #4ade80)'} strokeWidth="2" />
-                    <g fill="rgba(255,255,255,0.35)">
-                      <rect x="28" y="102" width="12" height="4" rx="1" />
-                      <rect x="28" y="112" width="12" height="4" rx="1" />
-                      <rect x="28" y="132" width="12" height="4" rx="1" />
-                      <rect x="28" y="142" width="12" height="4" rx="1" />
-                      <rect x="340" y="102" width="12" height="4" rx="1" />
-                      <rect x="340" y="112" width="12" height="4" rx="1" />
-                      <rect x="340" y="132" width="12" height="4" rx="1" />
-                      <rect x="340" y="142" width="12" height="4" rx="1" />
-                    </g>
-                    <line x1="68" y1="124" x2="312" y2="124" stroke="#f8fafc" strokeWidth="2.8" strokeDasharray="16 14" className="ah-rwy-center" />
-                    <text x="48" y="129" fill="var(--ui-accent, #4ade80)" fontSize="14" fontWeight="900" fontFamily="var(--font-hud)">07</text>
-                    <text x="318" y="129" fill="var(--ui-accent, #4ade80)" fontSize="14" fontWeight="900" fontFamily="var(--font-hud)">25</text>
-
-                    {[54, 108, 162, 218, 272, 326].map((lx, idx) => (
-                      <React.Fragment key={lx}>
-                        <circle cx={lx} cy={92} r="2.6" fill={runwayObs ? '#fb923c' : 'var(--ui-accent, #4ade80)'} className="ah-rwy-light" style={{ animationDelay: `${idx * 0.2}s` }} />
-                        <circle cx={lx} cy={156} r="2.6" fill={runwayObs ? '#fb923c' : 'var(--ui-accent, #4ade80)'} className="ah-rwy-light" style={{ animationDelay: `${idx * 0.2}s` }} />
-                      </React.Fragment>
-                    ))}
-
-                    <g transform={carOn ? 'translate(190 124)' : 'translate(190 66)'} className={carOn ? 'ah-car-alert' : ''}>
-                      <rect x="-34" y="-15" width="68" height="30" rx="7" fill={carOn ? '#ea580c' : 'rgba(15,23,34,0.92)'} stroke={carOn ? '#fed7aa' : 'var(--ui-accent, #4ade80)'} strokeWidth="1.6" />
-                      <path d="M -25 5 L -25 -1 L -21 -6 L -10 -6 L -6 -1 L -6 5 Z" fill="none" stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-                      <text x="14" y="4.5" textAnchor="middle" fill="#fff" fontSize="10.5" fontWeight="800" fontFamily="var(--font-hud)">{carOn ? 'CAR!' : 'CAR'}</text>
-                    </g>
-                  </g>
-
-                  {/* Stand 001 with unauthorized orange highlight */}
-                  <g transform="translate(96 226)" className={alertPlane1 ? 'ah-car-alert' : ''}>
-                    <rect x="-74" y="-28" width="148" height="56" rx="10" fill={alertPlane1 ? 'rgba(234,88,12,0.28)' : pos1 === 'parked' ? 'rgba(var(--ui-accent-rgb, 74, 222, 128), 0.14)' : 'rgba(10,14,20,0.82)'} stroke={alertPlane1 ? '#fb923c' : pos1 === 'parked' ? 'var(--ui-accent, #4ade80)' : 'rgba(255,255,255,0.24)'} strokeWidth={alertPlane1 ? '2.2' : '1.5'} />
-                    <g transform="translate(-48 0) scale(1.05)">
-                      <g className={pos1 === 'parked' ? 'ah-plane-parked' : 'ah-plane-air'}>
-                        <path d="M0 -13 L3 -4 L13 2 L13 5 L3 2 L3 9 L7 12 L7 14 L0 12 L-7 14 L-7 12 L-3 9 L-3 2 L-13 5 L-13 2 L-3 -4 Z" fill={alertPlane1 ? '#fb923c' : pos1 === 'parked' ? 'var(--ui-accent, #4ade80)' : '#cbd5e1'} />
-                      </g>
-                    </g>
-                    <text x="17" y="-4" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="800" fontFamily="var(--font-hud)">AIRPLANE 001</text>
-                    <text x="17" y="13" textAnchor="middle" fill={alertPlane1 ? '#fdba74' : pos1 === 'parked' ? 'var(--ui-accent, #4ade80)' : '#94a3b8'} fontSize="10.5" fontWeight="700" fontFamily="var(--font-hud)">{alertPlane1 ? 'UNAUTH!' : pos1.toUpperCase()}</text>
-                  </g>
-
-                  {/* Stand 002 with unauthorized orange highlight */}
-                  <g transform="translate(284 226)" className={alertPlane2 ? 'ah-car-alert' : ''}>
-                    <rect x="-74" y="-28" width="148" height="56" rx="10" fill={alertPlane2 ? 'rgba(234,88,12,0.28)' : pos2 === 'parked' ? 'rgba(var(--ui-accent-rgb, 74, 222, 128), 0.14)' : 'rgba(10,14,20,0.82)'} stroke={alertPlane2 ? '#fb923c' : pos2 === 'parked' ? 'var(--ui-accent, #4ade80)' : 'rgba(255,255,255,0.24)'} strokeWidth={alertPlane2 ? '2.2' : '1.5'} />
-                    <g transform="translate(-48 0) scale(1.05)">
-                      <g className={pos2 === 'parked' ? 'ah-plane-parked' : 'ah-plane-air'}>
-                        <path d="M0 -13 L3 -4 L13 2 L13 5 L3 2 L3 9 L7 12 L7 14 L0 12 L-7 14 L-7 12 L-3 9 L-3 2 L-13 5 L-13 2 L-3 -4 Z" fill={alertPlane2 ? '#fb923c' : pos2 === 'parked' ? 'var(--ui-accent, #4ade80)' : '#cbd5e1'} />
-                      </g>
-                    </g>
-                    <text x="17" y="-4" textAnchor="middle" fill="#f8fafc" fontSize="12" fontWeight="800" fontFamily="var(--font-hud)">AIRPLANE 002</text>
-                    <text x="17" y="13" textAnchor="middle" fill={alertPlane2 ? '#fdba74' : pos2 === 'parked' ? 'var(--ui-accent, #4ade80)' : '#94a3b8'} fontSize="10.5" fontWeight="700" fontFamily="var(--font-hud)">{alertPlane2 ? 'UNAUTH!' : pos2.toUpperCase()}</text>
-                  </g>
-                </svg>
+              <div className="ah-twin-canvas" style={{ position: 'relative', overflow: 'hidden', borderRadius: 12 }}>
+                <RunwayMapCanvas state={state} transparent={!darkBg} />
+                <span
+                  style={{
+                    position: 'absolute',
+                    left: 12,
+                    bottom: 12,
+                    padding: '4px 10px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(74, 222, 128, 0.5)',
+                    background: 'rgba(6, 12, 18, 0.72)',
+                    color: '#4ade80',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    letterSpacing: '0.06em',
+                  }}
+                >
+                  RWY 07 / 25
+                </span>
               </div>
 
               <div className="ah-twin-footer">

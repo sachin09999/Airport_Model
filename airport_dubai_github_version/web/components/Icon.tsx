@@ -58,6 +58,7 @@ export const ICON_MAP: Record<string, string> = {
   event_log: 'turnaround',
   unauthorized_alert: 'alert',
   runway_monitor: 'runway',
+  runway_map: 'runway',
 };
 
 export function Icon({ name }: { name: string }) {

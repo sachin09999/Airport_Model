@@ -3360,3 +3360,79 @@ body:has(.w-shell.transparent) {
   gap: 8px !important;
   flex-shrink: 0 !important;
 }
+
+
+/* ===== Standalone Animated Runway Monitor Map Widget (rmap-*) ===== */
+.card:has(.rmap-root) {
+  max-width: 760px !important;
+  width: 100% !important;
+  height: auto !important;
+  overflow: visible !important;
+}
+.rmap-root {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rmap-canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 740 / 275;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+}
+.rmap-tag {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(74, 222, 128, 0.6);
+  background: rgba(6, 12, 18, 0.78);
+  color: #4ade80;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.rmap-status {
+  position: absolute;
+  right: 12px;
+  top: 10px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  background: rgba(6, 12, 18, 0.8);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+}
+.rmap-status.is-clr {
+  border-color: #4ade80;
+  color: #86efac;
+}
+.rmap-status.is-obs {
+  border-color: #f87171;
+  background: rgba(153, 27, 27, 0.88);
+  color: #ffffff;
+  animation: uaRedFlashBold 1s ease-in-out infinite;
+}
+.rmap-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #e2e8f0;
+  padding: 2px 4px 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.rmap-car {
+  color: #4ade80;
+}
+.rmap-car.is-on {
+  color: #ff8a3d;
+}
