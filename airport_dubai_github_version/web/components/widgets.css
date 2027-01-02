@@ -3640,6 +3640,13 @@ body:has(.w-shell.transparent) {
 .ac-btn.is-land:hover:not(:disabled) {
   background: rgba(234, 88, 12, 0.5);
 }
+.ac-btn.is-wait {
+  border-color: rgba(251, 191, 36, 0.55);
+  background: rgba(146, 64, 14, 0.35);
+  color: #fde68a;
+  cursor: wait;
+  opacity: 0.9;
+}
 .ac-btn.is-blocked {
   border-color: #ef4444;
   background: rgba(153, 27, 27, 0.72);
