@@ -3491,6 +3491,10 @@ body:has(.w-shell.transparent) {
 .card:has(.ac-root) {
   max-width: 760px !important;
   width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  justify-content: flex-start !important;
+  gap: 12px !important;
 }
 .ac-root {
   display: flex;
