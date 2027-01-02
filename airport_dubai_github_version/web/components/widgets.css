@@ -702,7 +702,14 @@
   background: var(--ui-accent, #4ade80);
   color: var(--ui-accent-ink, #052e16);
 }
+.fg-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .fg-range-tabs {
+  flex: 1 1 auto;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
@@ -710,6 +717,50 @@
   border-radius: 8px;
   background: rgba(2, 6, 12, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.10);
+}
+.fg-zoom-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(2, 6, 12, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  flex-shrink: 0;
+}
+.fg-zoom-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--w-ink);
+  font: 700 14px var(--font-hud);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+.fg-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+.fg-zoom-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.fg-zoom-btn.is-reset {
+  color: var(--ui-accent, #ff8a3d);
+}
+.fg-zoom-val {
+  min-width: 34px;
+  text-align: center;
+  font: 700 11px var(--font-hud);
+  color: var(--w-muted);
+  letter-spacing: 0.3px;
+  user-select: none;
 }
 .fg-range-tab {
   height: 26px;

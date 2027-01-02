@@ -90,7 +90,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     return () => ro.disconnect();
   }, [id]);
   const [fgDate, setFgDate] = useState(''); // YYYY-MM-DD or '' for all
-  const [fgRange, setFgRange] = useState<'5m' | '1h' | '24h' | '7d' | '30d' | '1y'>('5m');
+  const [fgRange, setFgRange] = useState<'1h' | '24h' | '7d' | '30d' | '1y'>('1h');
   const [fgCalOpen, setFgCalOpen] = useState(false);
   const [fgCalMonth, setFgCalMonth] = useState(() => {
     const d = new Date();
@@ -572,16 +572,14 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       setFgCalOpen(false);
     };
 
-    const RANGE_MS: Record<'5m' | '1h' | '24h' | '7d' | '30d' | '1y', number> = {
-      '5m': 5 * 60 * 1000,
+    const RANGE_MS: Record<'1h' | '24h' | '7d' | '30d' | '1y', number> = {
       '1h': 60 * 60 * 1000,
       '24h': 24 * 60 * 60 * 1000,
       '7d': 7 * 24 * 60 * 60 * 1000,
       '30d': 30 * 24 * 60 * 60 * 1000,
       '1y': 365 * 24 * 60 * 60 * 1000,
     };
-    const RANGE_TABS: Array<{ key: '5m' | '1h' | '24h' | '7d' | '30d' | '1y'; label: string }> = [
-      { key: '5m', label: '5 Min' },
+    const RANGE_TABS: Array<{ key: '1h' | '24h' | '7d' | '30d' | '1y'; label: string }> = [
       { key: '1h', label: '1 Hour' },
       { key: '24h', label: '24 Hours' },
       { key: '7d', label: '7 Days' },
@@ -647,7 +645,6 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
 
     const fmtAxisTick = (ms: number) => {
-      if (fgRange === '5m') return new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
       if (fgDate || fgRange === '1h' || fgRange === '24h') return fmtTime(ms);
       if (fgRange === '1y') return new Date(ms).toLocaleDateString('en-GB', { month: 'short', year: '2-digit' });
       return new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
@@ -698,29 +695,89 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           </div>
         )}
 
-        <div className="fg-range-tabs" role="tablist" aria-label="Time range">
-          {RANGE_TABS.map((rt) => (
+        <div className="fg-toolbar">
+          <div className="fg-range-tabs" role="tablist" aria-label="Time range">
+            {RANGE_TABS.map((rt) => (
+              <button
+                key={rt.key}
+                type="button"
+                role="tab"
+                aria-selected={!fgDate && fgRange === rt.key}
+                className={`fg-range-tab${!fgDate && fgRange === rt.key ? ' is-active' : ''}`}
+                onClick={() => {
+                  if (!fgDate && fgRange === rt.key) return;
+                  setFgDate('');
+                  setFgRange(rt.key);
+                  setHoveredPt(null);
+                  setFgZoom(1);
+                  setFgPan(0);
+                  setFgLoading(true);
+                  if (fgLoadTimerRef.current) window.clearTimeout(fgLoadTimerRef.current);
+                  fgLoadTimerRef.current = window.setTimeout(() => setFgLoading(false), 320);
+                }}
+              >
+                {rt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="fg-zoom-bar" aria-label="Pan and zoom controls">
             <button
-              key={rt.key}
               type="button"
-              role="tab"
-              aria-selected={!fgDate && fgRange === rt.key}
-              className={`fg-range-tab${!fgDate && fgRange === rt.key ? ' is-active' : ''}`}
-              onClick={() => {
-                if (!fgDate && fgRange === rt.key) return;
-                setFgDate('');
-                setFgRange(rt.key);
-                setHoveredPt(null);
-                setFgZoom(1);
-                setFgPan(0);
-                setFgLoading(true);
-                if (fgLoadTimerRef.current) window.clearTimeout(fgLoadTimerRef.current);
-                fgLoadTimerRef.current = window.setTimeout(() => setFgLoading(false), 320);
-              }}
+              className="fg-zoom-btn"
+              title="Pan left"
+              aria-label="Pan left"
+              disabled={zoom <= 1 || fgPan <= 0}
+              onClick={() => setFgPan((p) => Math.max(0, +(p - 0.25).toFixed(2)))}
             >
-              {rt.label}
+              ‹
             </button>
-          ))}
+            <button
+              type="button"
+              className="fg-zoom-btn"
+              title="Zoom out"
+              aria-label="Zoom out"
+              disabled={zoom <= 1}
+              onClick={() => setZoomClamped(zoom - 0.5)}
+            >
+              −
+            </button>
+            <span className="fg-zoom-val">{`${zoom.toFixed(1)}×`}</span>
+            <button
+              type="button"
+              className="fg-zoom-btn"
+              title="Zoom in"
+              aria-label="Zoom in"
+              disabled={zoom >= 6}
+              onClick={() => setZoomClamped(zoom + 0.5)}
+            >
+              +
+            </button>
+            <button
+              type="button"
+              className="fg-zoom-btn"
+              title="Pan right"
+              aria-label="Pan right"
+              disabled={zoom <= 1 || fgPan >= 1}
+              onClick={() => setFgPan((p) => Math.min(1, +(p + 0.25).toFixed(2)))}
+            >
+              ›
+            </button>
+            {zoom > 1 && (
+              <button
+                type="button"
+                className="fg-zoom-btn is-reset"
+                title="Reset zoom and pan"
+                aria-label="Reset zoom and pan"
+                onClick={() => {
+                  setFgZoom(1);
+                  setFgPan(0);
+                }}
+              >
+                ↺
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="fg-row">
@@ -749,6 +806,18 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             setFgPan(Math.min(1, Math.max(0, fgDrag.startPan + panDelta)));
           }}
           onMouseUp={() => setFgDrag(null)}
+          onTouchStart={(e) => {
+            if (zoom <= 1 || e.touches.length !== 1) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            setFgDrag({ startX: e.touches[0].clientX, startPan: fgPan, width: Math.max(1, rect.width) });
+          }}
+          onTouchMove={(e) => {
+            if (!fgDrag || zoom <= 1 || e.touches.length !== 1) return;
+            const dx = e.touches[0].clientX - fgDrag.startX;
+            const panDelta = -dx / (fgDrag.width * (zoom - 1) * 0.72);
+            setFgPan(Math.min(1, Math.max(0, fgDrag.startPan + panDelta)));
+          }}
+          onTouchEnd={() => setFgDrag(null)}
         >
           {fgLoading && (
             <div className="fg-loader" role="status" aria-live="polite">
