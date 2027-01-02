@@ -1660,19 +1660,14 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
 
     if (id === 'aircraft_control') {
       const carOn = state?.device?.car_position === 'on_runway';
-      const carMoving = (state?.active_operations || []).some(
-        (op) => op.resource === 'car' && (op.status === 'pending' || op.status === 'running')
-      );
       const obs = state?.runway === 'obstructed' || carOn;
-      const otherBlocked = !obs && !carMoving && state != null && !state.takeoff_allowed;
-      const isBlocked = obs || otherBlocked;
+      const fuelBlocked = state?.total_litres != null && state.total_litres <= 600;
+      const isBlocked = obs || fuelBlocked;
       const blockTitle = obs
         ? 'Car / Truck on Runway — Unable to Take Off'
-        : carMoving
-          ? 'Car command in progress'
-          : otherBlocked
-            ? shownTakeoffReason(state) || 'Takeoff blocked'
-            : undefined;
+        : fuelBlocked
+          ? 'Low fuel — refill tanks to take off'
+          : undefined;
       const ids = Object.keys(AIRCRAFT_NAMES);
 
       return (
@@ -1687,7 +1682,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               const disabled =
                 !online ||
                 busy ||
-                (isParked && (isBlocked || carMoving)) ||
+                (isParked && isBlocked) ||
                 (!isParked && !isDeparted);
               return (
                 <div
@@ -1707,7 +1702,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                   </div>
                   <button
                     type="button"
-                    className={`ac-btn${isParked ? (isBlocked ? ' is-blocked' : carMoving ? ' is-wait' : ' is-takeoff') : ' is-land'}`}
+                    className={`ac-btn${isParked ? (isBlocked ? ' is-blocked' : ' is-takeoff') : ' is-land'}`}
                     disabled={disabled}
                     title={isParked ? blockTitle : undefined}
                     onClick={() =>
@@ -1727,8 +1722,6 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                           <Icon name="alert" />
                           <span>UNABLE TO TAKE OFF</span>
                         </>
-                      ) : carMoving ? (
-                        <span>WAIT · CAR MOVING…</span>
                       ) : (
                         <>
                           <Icon name="takeoff" />
