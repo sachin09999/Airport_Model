@@ -1047,6 +1047,53 @@ def advance_aircraft_queue(db):
                    (row["id"], row["body"], str(error), row["created"]))
 
 
+def simulate_unauthorized_flight(db):
+    now_ts = time.time()
+    moved = False
+    move_action = None
+    move_reason = ""
+    chosen_ac = None
+    chosen_slot = None
+    if device_online() and not air_auto.enabled:
+        running = active_operations(db)
+        busy = {op["resource"] for op in running}
+        try:
+            chosen_ac, move_action, fid = choose_aircraft(db, busy, incident=False)
+            command(db, dict(command_id=uuid.uuid4().hex, action=move_action,
+                             aircraft_id=chosen_ac, flight_id=fid), movement_demo=True)
+            moved = True
+        except (Problem, OSError) as exc:
+            move_reason = str(exc)
+    elif not device_online():
+        move_reason = "ESP32 offline"
+    elif air_auto.enabled:
+        move_reason = "Aircraft Auto is running"
+    if chosen_ac:
+        chosen_slot = next(
+            (z for z, (_, aid) in terminal_monitor.TERMINALS.items() if aid == chosen_ac), 1
+        )
+    else:
+        last = db.execute("SELECT zone FROM terminal_alerts ORDER BY id DESC LIMIT 1").fetchone()
+        chosen_slot = 2 if (last and last["zone"] == 1) else 1
+        chosen_ac = terminal_monitor.TERMINALS[chosen_slot][1]
+    terminal_name = terminal_monitor.TERMINALS[chosen_slot][0]
+    kind = "takeoff" if move_action == "takeoff" else ("landing" if move_action == "land" else "unauthorized")
+    cur = db.execute(
+        "INSERT INTO terminal_alerts(camera,zone,terminal,aircraft,kind,simulated,started,ended,acknowledged) "
+        "VALUES(?,?,?,?,?,?,?,?,NULL)",
+        ("demo-sim", chosen_slot, terminal_name, chosen_ac, kind, 1, now_ts, now_ts),
+    )
+    return 200, {
+        "ok": True,
+        "id": cur.lastrowid,
+        "terminal": terminal_name,
+        "aircraft": chosen_ac,
+        "action": move_action,
+        "moved": moved,
+        "reason": move_reason,
+    }
+
+
 def simulate_movement(db, body):
     cid = check_id(body.get("command_id"))
     old = db.execute("SELECT body,status,detail FROM commands WHERE id=?", (cid,)).fetchone()
@@ -1430,6 +1477,8 @@ def route(method,path,query,body):
         if method=="POST" and path=="/simulate-movement":
             return simulate_movement(db,body)
         if method=="POST" and path=="/terminal-alerts":
+            if body.get("action") == "simulate_unauthorized":
+                return simulate_unauthorized_flight(db)
             return 200, monitor.action(db,body)
         if method=="POST" and path=="/fuel-demo":
             return change_fuel_demo(db, body)

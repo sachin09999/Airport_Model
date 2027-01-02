@@ -1710,7 +1710,16 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               setWidgetBusy(true);
               setOutcome('');
               try {
-                await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'simulate_unauthorized' });
+                const res = await apiCall<{ ok: boolean; aircraft?: string; action?: string; moved?: boolean; reason?: string }>(
+                  `/terminal-alerts${testQuery}`,
+                  'POST',
+                  { action: 'simulate_unauthorized' }
+                );
+                if (res.moved) {
+                  setOutcome(`Moving ${res.aircraft?.replace('_', ' ') || 'aircraft'} (${res.action}) — breach logged.`);
+                } else if (res.reason) {
+                  setOutcome(`Alert fired (plane not moved: ${res.reason}).`);
+                }
                 const next = await apiCall<AirportState>(`/state${testQuery}`);
                 setState(next);
               } catch (err) {
