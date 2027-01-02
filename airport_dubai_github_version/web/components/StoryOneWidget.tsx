@@ -159,12 +159,6 @@ export function StoryOneWidget() {
         {/* Header */}
         <header className="s1-header">
           <h1 className="s1-title">Aircraft Turnaround Time</h1>
-          <div className="s1-header-right">
-            <span className={`s1-pill${online ? ' is-online' : ' is-warn'}`}>
-              <i className={`s1-dot${online ? ' online' : ''}`} />
-              {online ? (state?.esp32_broker === 'test-mode' ? 'Test Mode' : 'ESP32 Online') : 'Offline'}
-            </span>
-          </div>
         </header>
 
         {/* Row 1: AIRPLANE 001 & AIRPLANE 002 */}

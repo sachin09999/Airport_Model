@@ -1715,10 +1715,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                   'POST',
                   { action: 'simulate_unauthorized' }
                 );
-                if (res.moved) {
-                  setOutcome(`Moving ${res.aircraft?.replace('_', ' ') || 'aircraft'} (${res.action}) — breach logged.`);
-                } else if (res.reason) {
-                  setOutcome(`Alert fired (plane not moved: ${res.reason}).`);
+                if (!res.moved && res.reason) {
+                  setOutcome(res.reason);
                 }
                 const next = await apiCall<AirportState>(`/state${testQuery}`);
                 setState(next);
