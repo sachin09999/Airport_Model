@@ -1361,24 +1361,42 @@
   color: var(--ui-accent-ink, #07120b);
   border-color: var(--ui-accent, #4ade80);
 }
+.card:has(.sw-log-list) {
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
 .sw-log-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  height: 174px;
+  max-height: 174px;
   overflow-y: auto;
-  flex: 1;
+  flex: none;
   min-height: 0;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.sw-log-list::-webkit-scrollbar {
+  display: none;
 }
 .sw-log-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 10px;
+  height: 39px;
+  flex-shrink: 0;
+  padding: 0 11px;
   border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  background: rgba(6, 10, 16, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 10, 16, 0.65);
   font: 600 12.5px var(--font-hud);
+}
+.sw-tag.is-obs {
+  background: rgba(239, 68, 68, 0.22);
+  color: #f87171;
 }
 .sw-log-left {
   display: inline-flex;

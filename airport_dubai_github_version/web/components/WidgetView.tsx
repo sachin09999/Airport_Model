@@ -1470,13 +1470,25 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               filtered.map((ev, idx) => (
                 <div className="sw-log-row" key={`${ev.timestamp}-${idx}`}>
                   <span className="sw-log-left">
-                    <span className={`sw-tag${ev.category === 'fuel' ? ' is-fuel' : ev.type === 'takeoff' ? ' is-warn' : ''}`}>
+                    <span
+                      className={`sw-tag${
+                        ev.category === 'fuel'
+                          ? ' is-fuel'
+                          : ev.category === 'runway' && ev.type === 'obstructed'
+                            ? ' is-obs'
+                            : ev.type === 'takeoff'
+                              ? ' is-warn'
+                              : ''
+                      }`}
+                    >
                       {ev.category === 'fuel' ? 'Fuel' : ev.type}
                     </span>
                     <span className="sw-log-text">
                       {ev.category === 'fuel'
                         ? `T${ev.silo} · ${ev.type} · ${formatGal(ev.after_litres ?? 0)}`
-                        : `${ev.aircraft_name || 'Aircraft'} · ${ev.type}`}
+                        : ev.category === 'runway'
+                          ? `Runway · ${ev.type}`
+                          : `${ev.aircraft_name || 'Aircraft'} · ${ev.type}`}
                     </span>
                   </span>
                   <span className="sw-log-time">
