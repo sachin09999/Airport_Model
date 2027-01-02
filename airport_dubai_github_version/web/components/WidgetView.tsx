@@ -1583,26 +1583,11 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     }
 
     if (id === 'runway_map') {
-      const carPos = state?.device?.car_position;
-      const carOn = carPos === 'on_runway';
-      const obs = state?.runway === 'obstructed';
-      const clr = state?.runway === 'clear';
-      const p1 = mapPosition(state, 'airplane_001').toUpperCase();
-      const p2 = mapPosition(state, 'airplane_002').toUpperCase();
       return (
         <div className="rmap-root">
           <div className="rmap-canvas-wrap">
             <RunwayMapCanvas state={state} transparent={isTransparent} />
             <span className="rmap-tag">RWY 07 / 25</span>
-            <span className={`rmap-status${obs ? ' is-obs' : clr ? ' is-clr' : ''}`}>
-              {obs ? 'OBSTRUCTED' : clr ? 'CLEAR' : 'UNKNOWN'}
-            </span>
-          </div>
-          <div className="rmap-footer">
-            <span>{`AIRPLANE 001 · ${p1} | AIRPLANE 002 · ${p2}`}</span>
-            <span className={`rmap-car${carOn ? ' is-on' : ''}`}>
-              {carPos == null ? 'CAR UNKNOWN' : carOn ? 'CAR ON RUNWAY' : 'CAR OFF RUNWAY'}
-            </span>
           </div>
         </div>
       );
@@ -1945,6 +1930,23 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
             </span>
           </h1>
           <div className="card-header-right">
+            {id === 'runway_map' && (
+              <span
+                className={`rmap-status${
+                  state?.runway === 'obstructed'
+                    ? ' is-obs'
+                    : state?.runway === 'clear'
+                      ? ' is-clr'
+                      : ''
+                }`}
+              >
+                {state?.runway === 'obstructed'
+                  ? 'OBSTRUCTED'
+                  : state?.runway === 'clear'
+                    ? 'CLEAR'
+                    : 'UNKNOWN'}
+              </span>
+            )}
             {id === 'runway_monitor' && (
               <button
                 type="button"
