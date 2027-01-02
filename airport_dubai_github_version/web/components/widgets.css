@@ -3519,6 +3519,13 @@ body:has(.w-shell.transparent) {
 }
 
 /* ── Aircraft Control (no timer, red flash runway warning) ── */
+.w-shell {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.w-shell::-webkit-scrollbar {
+  display: none;
+}
 .card:has(.ac-root) {
   max-width: 760px !important;
   width: 100% !important;

@@ -1680,6 +1680,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
           <div className="ac-grid">
             {ids.map((acId) => {
               const pos = mapPosition(state, acId);
+              const flight = flightFor(state, acId);
               const isParked = pos === 'parked';
               const isDeparted = pos === 'departed';
               const busy = pending?.resource === acId;
@@ -1711,7 +1712,9 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                     title={isParked ? blockTitle : undefined}
                     onClick={() =>
                       sendCommand(
-                        { action: isParked ? 'takeoff' : 'land', aircraft_id: acId },
+                        isParked
+                          ? { action: 'takeoff', flight_id: flight?.id, aircraft_id: acId }
+                          : { action: 'land', flight_id: uid(), aircraft_id: acId },
                         isParked ? 'departed' : 'parked'
                       )
                     }

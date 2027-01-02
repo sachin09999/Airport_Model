@@ -42,6 +42,12 @@ html:has(.ah-shell),
 body:has(.ah-shell) {
   background: transparent !important;
   color-scheme: normal !important;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html:has(.w-shell:not(.dir-shell))::-webkit-scrollbar,
+body:has(.w-shell:not(.dir-shell))::-webkit-scrollbar {
+  display: none;
 }
 h1, h2, h3, p { margin: 0; }
 [hidden] { display: none !important; }
