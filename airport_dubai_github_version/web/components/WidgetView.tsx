@@ -839,10 +839,24 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                     y2={h - padB}
                   />
                 )}
-                {points.map((p, i) => {
+                {(() => {
+                  const MIN_LABEL_GAP = 64;
+                  const showLabelFlags = new Array<boolean>(points.length).fill(false);
+                  if (points.length > 0) {
+                    showLabelFlags[points.length - 1] = true;
+                    let lastX = points[points.length - 1].x;
+                    for (let j = points.length - 2; j >= 0; j--) {
+                      if (Math.abs(lastX - points[j].x) >= MIN_LABEL_GAP) {
+                        showLabelFlags[j] = true;
+                        lastX = points[j].x;
+                      }
+                    }
+                  }
+                  return points.map((p, i) => {
                   const isFirst = i === 0;
                   const isLast = i === points.length - 1;
                   const isHov = hoveredPt === i;
+                  const showLbl = showLabelFlags[i];
                   const anchor = points.length === 1 ? 'middle' : isFirst ? 'start' : isLast ? 'end' : 'middle';
                   const labelX = points.length === 1 ? p.x : isFirst ? p.x + 6 : isLast ? p.x - 6 : p.x;
                   return (
@@ -855,7 +869,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                     >
                       <circle className="fg-hit" cx={p.x} cy={p.y} r={18} />
                       <circle cx={p.x} cy={p.y} r={isHov ? 7 : 5} />
-                      {!isHov && (
+                      {!isHov && showLbl && (
                         <text
                           x={labelX}
                           y={Math.max(15, p.y - 11)}
@@ -867,7 +881,8 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                       )}
                     </g>
                   );
-                })}
+                });
+                })()}
               </g>
             )}
 
