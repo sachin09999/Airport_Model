@@ -1651,6 +1651,92 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
       );
     }
 
+    if (id === 'aircraft_control') {
+      const carOn = state?.device?.car_position === 'on_runway';
+      const obs = state?.runway === 'obstructed' || carOn;
+      const reason = obs
+        ? 'Car / Truck on Runway — Unable to Take Off'
+        : state && !state.takeoff_allowed
+          ? `${shownTakeoffReason(state) || 'Takeoff blocked'} — Unable to Take Off`
+          : '';
+      const isBlocked = obs || (state != null && !state.takeoff_allowed);
+      const ids = Object.keys(AIRCRAFT_NAMES);
+
+      return (
+        <div className="ac-root">
+          {reason && (
+            <div className="ac-banner" role="alert">
+              <span className="ac-banner-dot" />
+              <span>{reason}</span>
+            </div>
+          )}
+          <div className="ac-grid">
+            {ids.map((acId) => {
+              const pos = mapPosition(state, acId);
+              const isParked = pos === 'parked';
+              const isDeparted = pos === 'departed';
+              const busy = pending?.resource === acId;
+              const disabled =
+                !online ||
+                busy ||
+                (isParked && isBlocked) ||
+                (!isParked && !isDeparted);
+              return (
+                <div
+                  key={acId}
+                  className={`ac-tile${isParked ? ' is-parked' : isDeparted ? ' is-departed' : ''}${isParked && isBlocked ? ' is-blocked' : ''}`}
+                >
+                  <div className="ac-tile-top">
+                    <span className="ac-tile-left">
+                      <span className="ac-plane-ico">
+                        <Icon name={isDeparted ? 'takeoff' : 'land'} />
+                      </span>
+                      <span className="ac-name">{AIRCRAFT_NAMES[acId].toUpperCase()}</span>
+                    </span>
+                    <span className={`ac-badge${isParked ? ' is-parked' : isDeparted ? ' is-departed' : ''}`}>
+                      {isParked ? 'PARKED' : isDeparted ? 'DEPARTED' : 'UNKNOWN'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`ac-btn${isParked ? (isBlocked ? ' is-blocked' : ' is-takeoff') : ' is-land'}`}
+                    disabled={disabled}
+                    onClick={() =>
+                      sendCommand(
+                        { action: isParked ? 'takeoff' : 'land', aircraft_id: acId },
+                        isParked ? 'departed' : 'parked'
+                      )
+                    }
+                  >
+                    {busy ? (
+                      'UPDATING…'
+                    ) : isParked ? (
+                      isBlocked ? (
+                        <>
+                          <Icon name="alert" />
+                          <span>UNABLE TO TAKE OFF</span>
+                        </>
+                      ) : (
+                        <>
+                          <Icon name="takeoff" />
+                          <span>TAKE OFF</span>
+                        </>
+                      )
+                    ) : (
+                      <>
+                        <Icon name="land" />
+                        <span>LAND</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
     if (id === 'runway_map') {
       return (
         <div className="rmap-root">

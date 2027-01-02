@@ -216,6 +216,7 @@ export const WIDGETS: Record<string, string> = {
   unauthorized_alert: 'Unauthorized Flight Detection',
   runway_monitor: 'Runway Obstruction',
   runway_map: 'Runway Monitor',
+  aircraft_control: 'Aircraft Control',
 };
 
 export const TANK_CAPACITY_GAL = 1000;

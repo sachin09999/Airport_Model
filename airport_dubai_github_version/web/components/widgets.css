@@ -3487,6 +3487,177 @@ body:has(.w-shell.transparent) {
   color: #ff8a3d;
 }
 
+/* ── Aircraft Control (no timer, red flash runway warning) ── */
+.card:has(.ac-root) {
+  max-width: 760px !important;
+  width: 100% !important;
+}
+.ac-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ac-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 2px solid #ef4444;
+  background: rgba(153, 27, 27, 0.78);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  animation: uaRedFlashBold 0.9s ease-in-out infinite;
+}
+.ac-banner-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff4d4f;
+  box-shadow: 0 0 10px #ff4d4f;
+  flex-shrink: 0;
+}
+.ac-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.ac-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(74, 222, 128, 0.28);
+  background: rgba(6, 12, 18, 0.62);
+}
+.w-shell.transparent .ac-tile {
+  background: rgba(6, 12, 18, 0.48);
+  backdrop-filter: blur(8px);
+}
+.ac-tile.is-departed {
+  border-color: rgba(251, 146, 60, 0.42);
+}
+.ac-tile.is-blocked {
+  border-color: rgba(239, 68, 68, 0.68);
+}
+.ac-tile-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ac-tile-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.ac-plane-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(74, 222, 128, 0.14);
+  color: #4ade80;
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  flex-shrink: 0;
+}
+.ac-tile.is-departed .ac-plane-ico {
+  background: rgba(251, 146, 60, 0.14);
+  color: #fb923c;
+  border-color: rgba(251, 146, 60, 0.4);
+}
+.ac-tile.is-blocked .ac-plane-ico {
+  background: rgba(239, 68, 68, 0.18);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.5);
+}
+.ac-name {
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.ac-badge {
+  padding: 4px 10px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+  background: rgba(15, 23, 42, 0.6);
+  white-space: nowrap;
+}
+.ac-badge.is-parked {
+  border-color: rgba(74, 222, 128, 0.5);
+  color: #4ade80;
+  background: rgba(20, 83, 45, 0.35);
+}
+.ac-badge.is-departed {
+  border-color: rgba(251, 146, 60, 0.5);
+  color: #fdba74;
+  background: rgba(124, 45, 18, 0.38);
+}
+.ac-btn {
+  width: 100%;
+  min-height: 46px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(74, 222, 128, 0.55);
+  background: rgba(22, 163, 74, 0.28);
+  color: #dcfce7;
+  font: 900 14px var(--font-hud);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+.ac-btn .ui-icon {
+  width: 18px;
+  height: 18px;
+}
+.ac-btn.is-takeoff:hover:not(:disabled) {
+  background: rgba(22, 163, 74, 0.45);
+}
+.ac-btn.is-land {
+  border-color: rgba(251, 146, 60, 0.6);
+  background: rgba(234, 88, 12, 0.32);
+  color: #ffedd5;
+}
+.ac-btn.is-land:hover:not(:disabled) {
+  background: rgba(234, 88, 12, 0.5);
+}
+.ac-btn.is-blocked {
+  border-color: #ef4444;
+  background: rgba(153, 27, 27, 0.72);
+  color: #ffffff;
+  cursor: not-allowed;
+  opacity: 1;
+  animation: uaRedFlashBold 0.9s ease-in-out infinite;
+}
+.ac-btn:disabled:not(.is-blocked) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+@media (max-width: 520px) {
+  .ac-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 
 /* Match fuel_alert mailbox to exact same 3-message fixed height, hidden scrollbar & frosted glass */
 .w-shell.transparent .card:has(.mb-root) {
