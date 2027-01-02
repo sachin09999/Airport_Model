@@ -372,7 +372,8 @@ def apply_ack(db,data,at=None):
                 monitor.expected_incident["until"] = time.monotonic() + 3
         if cmd.get("movement_demo"):
             monitor.confirm_simulation(db, cmd["aircraft_id"], action)
-        event(db,"flight",dict(type=action,flight_id=fid,aircraft_id=cmd.get("aircraft_id","airplane_001"),turnaround_ms=duration),at)
+        else:
+            event(db,"flight",dict(type=action,flight_id=fid,aircraft_id=cmd.get("aircraft_id","airplane_001"),turnaround_ms=duration),at)
     elif action=="set_car_position" and device and not newer_state:
         device["car_position"]=cmd["position"]
     elif action in ("set_car_2_position", "set_person_position") and device and not newer_state:
@@ -1048,50 +1049,28 @@ def advance_aircraft_queue(db):
 
 
 def simulate_unauthorized_flight(db):
-    now_ts = time.time()
-    moved = False
-    move_action = None
-    move_reason = ""
-    chosen_ac = None
-    chosen_slot = None
-    if device_online() and not air_auto.enabled:
-        running = active_operations(db)
-        busy = {op["resource"] for op in running}
-        try:
-            chosen_ac, move_action, fid = choose_aircraft(db, busy, incident=False)
-            command(db, dict(command_id=uuid.uuid4().hex, action=move_action,
-                             aircraft_id=chosen_ac, flight_id=fid), movement_demo=True)
-            moved = True
-        except (Problem, OSError) as exc:
-            move_reason = str(exc)
-    elif not device_online():
-        move_reason = "ESP32 offline"
-    elif air_auto.enabled:
-        move_reason = "Aircraft Auto is running"
-    if chosen_ac:
+    if not device_online():
+        return 200, {"ok": False, "moved": False, "reason": "ESP32 offline — plane not moved"}
+    if air_auto.enabled:
+        return 200, {"ok": False, "moved": False, "reason": "Aircraft Auto is running — stop Auto first"}
+    running = active_operations(db)
+    busy = {op["resource"] for op in running}
+    try:
+        chosen_ac, move_action, fid = choose_aircraft(db, busy, incident=False)
+        command(db, dict(command_id=uuid.uuid4().hex, action=move_action,
+                         aircraft_id=chosen_ac, flight_id=fid), movement_demo=True)
         chosen_slot = next(
             (z for z, (_, aid) in terminal_monitor.TERMINALS.items() if aid == chosen_ac), 1
         )
-    else:
-        last = db.execute("SELECT zone FROM terminal_alerts ORDER BY id DESC LIMIT 1").fetchone()
-        chosen_slot = 2 if (last and last["zone"] == 1) else 1
-        chosen_ac = terminal_monitor.TERMINALS[chosen_slot][1]
-    terminal_name = terminal_monitor.TERMINALS[chosen_slot][0]
-    kind = "takeoff" if move_action == "takeoff" else ("landing" if move_action == "land" else "unauthorized")
-    cur = db.execute(
-        "INSERT INTO terminal_alerts(camera,zone,terminal,aircraft,kind,simulated,started,ended,acknowledged) "
-        "VALUES(?,?,?,?,?,?,?,?,NULL)",
-        ("demo-sim", chosen_slot, terminal_name, chosen_ac, kind, 1, now_ts, now_ts),
-    )
-    return 200, {
-        "ok": True,
-        "id": cur.lastrowid,
-        "terminal": terminal_name,
-        "aircraft": chosen_ac,
-        "action": move_action,
-        "moved": moved,
-        "reason": move_reason,
-    }
+        return 200, {
+            "ok": True,
+            "moved": True,
+            "aircraft": chosen_ac,
+            "terminal": terminal_monitor.TERMINALS[chosen_slot][0],
+            "action": move_action,
+        }
+    except (Problem, OSError) as exc:
+        return 200, {"ok": False, "moved": False, "reason": str(exc)}
 
 
 def simulate_movement(db, body):
