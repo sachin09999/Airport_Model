@@ -292,13 +292,23 @@ class Monitor:
 
     def action(self, db, body):
         now = time.time()
-        if body.get("action") == "acknowledge" and type(body.get("id")) is int and 0 < body["id"] < 2**63:
+        act = body.get("action")
+        if act == "acknowledge" and type(body.get("id")) is int and 0 < body["id"] < 2**63:
             if not db.execute("UPDATE terminal_alerts SET acknowledged=COALESCE(acknowledged,?) WHERE id=?",
                               (now, body["id"])).rowcount:
                 raise ValueError("Unknown alert")
-        else:
-            raise ValueError("Invalid terminal action")
-        return {"ok":True}
+            return {"ok": True}
+        if act == "simulate_unauthorized":
+            last = db.execute("SELECT zone FROM terminal_alerts ORDER BY id DESC LIMIT 1").fetchone()
+            slot = 2 if (last and last["zone"] == 1) else 1
+            terminal_name, aircraft_id = TERMINALS[slot]
+            cur = db.execute(
+                "INSERT INTO terminal_alerts(camera,zone,terminal,aircraft,kind,simulated,started,ended,acknowledged) "
+                "VALUES(?,?,?,?,?,?,?,?,NULL)",
+                ("demo-sim", slot, terminal_name, aircraft_id, "unauthorized", 1, now, now),
+            )
+            return {"ok": True, "id": cur.lastrowid, "terminal": terminal_name, "aircraft": aircraft_id}
+        raise ValueError("Invalid terminal action")
 
     def runway_status(self, observation_id, max_age):
         now = time.monotonic()

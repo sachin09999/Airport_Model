@@ -1546,21 +1546,6 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
                 <span className={`mb-voice-dot${alarmsArmed && !alarmMuted ? ' is-on' : ''}`} />
                 <span>{alarmsArmed ? (alarmMuted ? 'Muted' : 'Voice ON') : 'Voice Off'}</span>
               </button>
-              <button
-                type="button"
-                className="ua-sim-sm"
-                disabled={widgetBusy || !online}
-                onClick={async () => {
-                  setWidgetBusy(true);
-                  try {
-                    await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'simulate_unauthorized' });
-                    const next = await apiCall<AirportState>(`/state${testQuery}`);
-                    setState(next);
-                  } catch {} finally { setWidgetBusy(false); }
-                }}
-              >
-                + Simulate
-              </button>
             </div>
           </div>
 
@@ -1647,6 +1632,28 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               )}
             </div>
           )}
+
+          <button
+            type="button"
+            className="ua-sim-btn"
+            disabled={widgetBusy}
+            onClick={async () => {
+              setWidgetBusy(true);
+              setOutcome('');
+              try {
+                await apiCall(`/terminal-alerts${testQuery}`, 'POST', { action: 'simulate_unauthorized' });
+                const next = await apiCall<AirportState>(`/state${testQuery}`);
+                setState(next);
+              } catch (err) {
+                setOutcome(err instanceof Error ? err.message : 'Simulation failed');
+              } finally {
+                setWidgetBusy(false);
+              }
+            }}
+          >
+            <Icon name="alert" />
+            <span>{widgetBusy ? 'Simulating…' : 'Simulate Unauthorized Flight'}</span>
+          </button>
         </div>
       );
     }
