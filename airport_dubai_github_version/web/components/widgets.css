@@ -1361,6 +1361,13 @@
   color: var(--ui-accent-ink, #07120b);
   border-color: var(--ui-accent, #4ade80);
 }
+.card:has(.ev-root) {
+  max-width: 460px !important;
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
 .card:has(.sw-log-list) {
   height: auto !important;
   min-height: 0 !important;

@@ -106,6 +106,7 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
   const [ackFuelIds, setAckFuelIds] = useState<Record<string, boolean>>({});
   const [selectedUnauthId, setSelectedUnauthId] = useState<number | null>(null);
   const [selectedRunwayId, setSelectedRunwayId] = useState<string | null>(null);
+  const [selectedLogEv, setSelectedLogEv] = useState<HistoryEvent | null>(null);
   const [ackRunwayIds, setAckRunwayIds] = useState<Record<string, boolean>>({});
   const alarmCtxRef = React.useRef<AudioContext | null>(null);
   const lastAlarmKeyRef = React.useRef('');
@@ -1448,56 +1449,112 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
     }
 
     if (id === 'event_log') {
-      const filtered = history.filter((e) => (logFilter === 'all' ? true : e.category === logFilter)).slice(0, 20);
+      const items = history.slice(0, 20);
+      const fmtEvTime = (ts?: string) =>
+        ts ? new Date(ts).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '--:--';
+      const describeEv = (ev: HistoryEvent) => {
+        if (ev.category === 'fuel') {
+          const tank = ev.silo != null ? `Tank ${ev.silo}` : 'Fuel Tank';
+          const amt = ev.after_litres != null ? formatGal(ev.after_litres) : '—';
+          return {
+            badge: 'FUEL',
+            cls: 'is-warn',
+            title: `${tank} · ${amt}`,
+            sub: `Action: ${ev.type} — click for details`,
+            detail: `Tank ${ev.silo ?? '?'} fuel ${ev.type}. Level changed from ${ev.before_litres != null ? formatGal(ev.before_litres) : '—'} to ${amt}.`,
+          };
+        }
+        if (ev.category === 'runway') {
+          const obs = ev.type === 'obstructed';
+          return {
+            badge: obs ? 'BLOCKED' : 'CLEAR',
+            cls: obs ? 'is-crit' : 'is-ok',
+            title: obs ? 'Runway Obstructed' : 'Runway Cleared',
+            sub: obs ? 'Obstruction on RWY 07/25 — click for details' : 'Safe for operations · RWY 07/25',
+            detail: obs
+              ? 'Runway obstruction detected on RWY 07/25. Takeoff operations were blocked until cleared.'
+              : 'Runway RWY 07/25 reported clear and safe for takeoff and landing.',
+          };
+        }
+        const ac = ev.aircraft_name || 'Aircraft';
+        const isTakeoff = ev.type === 'takeoff';
+        return {
+          badge: isTakeoff ? 'TAKEOFF' : 'LAND',
+          cls: isTakeoff ? 'is-warn' : 'is-ok',
+          title: `${ac} · ${isTakeoff ? 'Departed' : 'Landed'}`,
+          sub: ev.turnaround_ms != null
+            ? `Turnaround: ${Math.round(ev.turnaround_ms / 1000)}s — click for details`
+            : 'Flight movement logged — click for details',
+          detail: ev.turnaround_ms != null
+            ? `${ac} completed ${ev.type} with turnaround time of ${Math.round(ev.turnaround_ms / 1000)} seconds.`
+            : `${ac} ${ev.type} event recorded.`,
+        };
+      };
+
+      const selInfo = selectedLogEv ? describeEv(selectedLogEv) : null;
+
       return (
-        <div className="sw-wrap">
-          <div className="sw-tabs">
-            {(['all', 'flight', 'fuel'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                className={`sw-tab${logFilter === tab ? ' is-active' : ''}`}
-                onClick={() => setLogFilter(tab)}
-              >
-                {tab === 'all' ? 'All' : tab === 'flight' ? 'Flights' : 'Fuel'}
-              </button>
-            ))}
-          </div>
-          <div className="sw-log-list">
-            {filtered.length === 0 ? (
-              <div className="sw-empty">No events recorded yet.</div>
-            ) : (
-              filtered.map((ev, idx) => (
-                <div className="sw-log-row" key={`${ev.timestamp}-${idx}`}>
-                  <span className="sw-log-left">
-                    <span
-                      className={`sw-tag${
-                        ev.category === 'fuel'
-                          ? ' is-fuel'
-                          : ev.category === 'runway' && ev.type === 'obstructed'
-                            ? ' is-obs'
-                            : ev.type === 'takeoff'
-                              ? ' is-warn'
-                              : ''
-                      }`}
-                    >
-                      {ev.category === 'fuel' ? 'Fuel' : ev.type}
-                    </span>
-                    <span className="sw-log-text">
-                      {ev.category === 'fuel'
-                        ? `T${ev.silo} · ${ev.type} · ${formatGal(ev.after_litres ?? 0)}`
-                        : ev.category === 'runway'
-                          ? `Runway · ${ev.type}`
-                          : `${ev.aircraft_name || 'Aircraft'} · ${ev.type}`}
-                    </span>
-                  </span>
-                  <span className="sw-log-time">
-                    {new Date(ev.timestamp).toLocaleTimeString('en-GB', { hour12: false })}
-                  </span>
+        <div className="ua-root ev-root">
+          {selectedLogEv && selInfo ? (
+            <div className="ua-detail" role="dialog" aria-modal="false">
+              <div className="ua-modal-head">
+                <span className={`mb-type ${selInfo.cls}`}>{selInfo.badge}</span>
+                <button
+                  type="button"
+                  className="ua-close-x"
+                  onClick={() => setSelectedLogEv(null)}
+                  aria-label="Close"
+                >
+                  ×
+                </button>
+              </div>
+              <div className="ua-modal-title">{selInfo.title}</div>
+              <div className="ua-modal-meta">{`${selectedLogEv.category.toUpperCase()} · ${fmtEvTime(selectedLogEv.timestamp)}`}</div>
+              <div className="ua-modal-body">{selInfo.detail}</div>
+              <div className="ua-modal-actions">
+                <button type="button" className="ua-btn-sec" onClick={() => setSelectedLogEv(null)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mb-list ua-mail" role="log" aria-live="polite">
+              {items.length === 0 ? (
+                <div className="mb-row is-ok ua-mail-row">
+                  <span className="mb-dot is-ok" />
+                  <div className="mb-body">
+                    <div className="mb-row-top">
+                      <span className="mb-type is-ok">EMPTY</span>
+                      <span className="mb-title">No Events Logged</span>
+                    </div>
+                    <div className="mb-msg">Waiting for live airport activity.</div>
+                  </div>
                 </div>
-              ))
-            )}
-          </div>
+              ) : (
+                items.map((ev, idx) => {
+                  const info = describeEv(ev);
+                  return (
+                    <button
+                      type="button"
+                      key={`${ev.timestamp}-${idx}`}
+                      className={`mb-row ua-item ${info.cls}`}
+                      onClick={() => setSelectedLogEv(ev)}
+                    >
+                      <span className={`mb-dot ${info.cls}`} />
+                      <div className="mb-body">
+                        <div className="mb-row-top">
+                          <span className={`mb-type ${info.cls}`}>{info.badge}</span>
+                          <span className="mb-title">{info.title}</span>
+                          <span className="mb-time">{fmtEvTime(ev.timestamp)}</span>
+                        </div>
+                        <div className="mb-msg">{info.sub}</div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
         </div>
       );
     }
