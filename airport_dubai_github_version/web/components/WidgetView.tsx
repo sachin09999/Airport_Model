@@ -721,64 +721,6 @@ export function WidgetView({ mode, forcedId }: { mode: 'monitor' | 'control'; fo
               </button>
             ))}
           </div>
-
-          <div className="fg-zoom-bar" aria-label="Pan and zoom controls">
-            <button
-              type="button"
-              className="fg-zoom-btn"
-              title="Pan left"
-              aria-label="Pan left"
-              disabled={zoom <= 1 || fgPan <= 0}
-              onClick={() => setFgPan((p) => Math.max(0, +(p - 0.25).toFixed(2)))}
-            >
-              ‹
-            </button>
-            <button
-              type="button"
-              className="fg-zoom-btn"
-              title="Zoom out"
-              aria-label="Zoom out"
-              disabled={zoom <= 1}
-              onClick={() => setZoomClamped(zoom - 0.5)}
-            >
-              −
-            </button>
-            <span className="fg-zoom-val">{`${zoom.toFixed(1)}×`}</span>
-            <button
-              type="button"
-              className="fg-zoom-btn"
-              title="Zoom in"
-              aria-label="Zoom in"
-              disabled={zoom >= 6}
-              onClick={() => setZoomClamped(zoom + 0.5)}
-            >
-              +
-            </button>
-            <button
-              type="button"
-              className="fg-zoom-btn"
-              title="Pan right"
-              aria-label="Pan right"
-              disabled={zoom <= 1 || fgPan >= 1}
-              onClick={() => setFgPan((p) => Math.min(1, +(p + 0.25).toFixed(2)))}
-            >
-              ›
-            </button>
-            {zoom > 1 && (
-              <button
-                type="button"
-                className="fg-zoom-btn is-reset"
-                title="Reset zoom and pan"
-                aria-label="Reset zoom and pan"
-                onClick={() => {
-                  setFgZoom(1);
-                  setFgPan(0);
-                }}
-              >
-                ↺
-              </button>
-            )}
-          </div>
         </div>
 
         <div className="fg-row">
